@@ -2,28 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/controller.dart';
 import '../core/env.dart';
-import '../core/theme.dart';
 import '../domain/models.dart';
-import 'menu.dart';
-
-class PlaceholderPage extends StatelessWidget {
-  const PlaceholderPage({super.key, required this.menu});
-
-  final AppMenu menu;
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(menu.icon, size: 64, color: AppColors.blue),
-            const SizedBox(height: 12),
-            Text(menu.label, style: Theme.of(context).textTheme.titleLarge),
-            const Text('Dikerjakan pada tahap berikutnya.'),
-          ],
-        ),
-      );
-}
 
 class AiPage extends StatefulWidget {
   const AiPage({super.key, required this.controller});
@@ -120,6 +99,7 @@ class SettingsPage extends StatelessWidget {
                 OutboxType.purchase =>
                   'Pembelian ${item.entityId.substring(0, 8)}',
                 OutboxType.contact => 'Kontak ${item.payload['name']}',
+                OutboxType.expense => 'Pengeluaran ${item.payload['category']}',
               }),
               subtitle: Text([
                 syncLabel(item.status),

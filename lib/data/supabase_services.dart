@@ -105,6 +105,7 @@ class SupabaseGateway implements RemoteGateway {
       OutboxType.category => 'set_category',
       OutboxType.purchase => 'record_purchase',
       OutboxType.contact => 'set_contact',
+      OutboxType.expense => 'set_expense',
     };
     try {
       final result = await client.rpc(function,
@@ -148,6 +149,13 @@ class SupabaseGateway implements RemoteGateway {
     final rows = await _all((from, to) =>
         client.from('contacts').select().order('id').range(from, to));
     return rows.map(Contact.fromMap).toList();
+  }
+
+  @override
+  Future<List<Expense>> fetchExpenses() async {
+    final rows = await _all((from, to) =>
+        client.from('expenses').select().order('id').range(from, to));
+    return rows.map(Expense.fromMap).toList();
   }
 
   @override
@@ -219,6 +227,63 @@ class SupabaseGateway implements RemoteGateway {
       throw NetworkException();
     }
   }
+}
+
+class SupabaseUserAdmin implements UserAdmin {
+  SupabaseUserAdmin(this.client);
+
+  final sb.SupabaseClient client;
+
+  Future<Map<String, dynamic>> _call(Map<String, Object?> body) async {
+    try {
+      final response = await client.functions
+          .invoke('manage-users', body: body)
+          .timeout(_timeout);
+      return Map<String, dynamic>.from(response.data as Map);
+    } on sb.FunctionException catch (e) {
+      final details = e.details;
+      throw UserAdminException(details is Map && details['error'] is String
+          ? details['error'] as String
+          : 'Server menolak permintaan (${e.status}).');
+    } catch (_) {
+      throw UserAdminException('Tidak dapat menghubungi server. Cek internet.');
+    }
+  }
+
+  @override
+  Future<List<Account>> list() async {
+    final data = await _call({'action': 'list'});
+    return [
+      for (final u in data['users'] as List)
+        Account(
+          id: u['id'] as String,
+          name: u['name'] as String,
+          email: u['email'] as String,
+          role: u['role'] == 'pemilik' ? UserRole.pemilik : UserRole.kasir,
+          active: u['active'] as bool,
+        ),
+    ];
+  }
+
+  @override
+  Future<void> create({
+    required String name,
+    required String email,
+    required String password,
+    required UserRole role,
+  }) =>
+      _call({
+        'action': 'create',
+        'name': name,
+        'email': email,
+        'password': password,
+        'role': role.name,
+      });
+
+  @override
+  Future<void> update(String id,
+          {required UserRole role, required bool active}) =>
+      _call({'action': 'update', 'id': id, 'role': role.name, 'active': active});
 }
 
 class SupabaseAiService implements AiService {

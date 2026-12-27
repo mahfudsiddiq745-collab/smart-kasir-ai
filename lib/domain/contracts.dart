@@ -33,6 +33,10 @@ abstract class LocalStore {
   Future<void> saveContact(Contact contact);
   Future<void> mergeServerContacts(List<Contact> contacts);
 
+  Future<List<Expense>> expenses();
+  Future<void> saveExpense(Expense expense);
+  Future<void> mergeServerExpenses(List<Expense> expenses);
+
   Future<List<Purchase>> purchases();
 
   /// Menyimpan pembelian, menambah stok, dan mengantre, secara atomik.
@@ -76,6 +80,7 @@ abstract class RemoteGateway {
   Future<List<Contact>> fetchContacts();
   Future<List<Sale>> fetchSales(DateTime from, DateTime to);
   Future<List<Purchase>> fetchPurchases();
+  Future<List<Expense>> fetchExpenses();
 }
 
 class AuthException implements Exception {
@@ -90,6 +95,42 @@ abstract class AuthService {
   Future<AppUser?> restore();
   Future<AppUser> signIn(String email, String password);
   Future<void> signOut();
+}
+
+class Account {
+  const Account({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+    required this.active,
+  });
+
+  final String id;
+  final String name;
+  final String email;
+  final UserRole role;
+  final bool active;
+}
+
+class UserAdminException implements Exception {
+  UserAdminException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Kelola akun lewat backend. Hanya untuk pemilik dan saat online.
+abstract class UserAdmin {
+  Future<List<Account>> list();
+  Future<void> create({
+    required String name,
+    required String email,
+    required String password,
+    required UserRole role,
+  });
+  Future<void> update(String id,
+      {required UserRole role, required bool active});
 }
 
 abstract class AiService {

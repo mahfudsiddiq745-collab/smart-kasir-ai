@@ -65,6 +65,9 @@ class OfflineGateway implements RemoteGateway {
 
   @override
   Future<List<Purchase>> fetchPurchases() => throw NetworkException();
+
+  @override
+  Future<List<Expense>> fetchExpenses() => throw NetworkException();
 }
 
 class UnavailableAiService implements AiService {

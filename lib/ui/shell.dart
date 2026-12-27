@@ -7,12 +7,15 @@ import 'cashier_page.dart';
 import 'categories_page.dart';
 import 'contacts_page.dart';
 import 'dashboard_page.dart';
+import 'expenses_page.dart';
 import 'menu.dart';
 import 'other_pages.dart';
 import 'products_page.dart';
+import 'profit_report_page.dart';
 import 'purchases_page.dart';
 import 'sales_report_page.dart';
 import 'stock_page.dart';
+import 'users_page.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.controller});
@@ -47,9 +50,11 @@ class _AppShellState extends State<AppShell> {
           controller: c,
           kind: ContactKind.supplier),
       AppMenu.penjualan => SalesReportPage(controller: c),
+      AppMenu.keuntungan => ProfitReportPage(controller: c),
+      AppMenu.pengeluaran => ExpensesPage(controller: c),
+      AppMenu.pengguna => UsersPage(controller: c),
       AppMenu.ai => AiPage(controller: c),
       AppMenu.pengaturan => SettingsPage(controller: c),
-      _ => PlaceholderPage(menu: _selected),
     };
   }
 

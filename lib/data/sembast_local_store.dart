@@ -14,6 +14,7 @@ class SembastLocalStore implements LocalStore {
   final _outbox = stringMapStoreFactory.store('outbox');
   final _contacts = stringMapStoreFactory.store('contacts');
   final _purchases = stringMapStoreFactory.store('purchases');
+  final _expenses = stringMapStoreFactory.store('expenses');
   final _meta = stringMapStoreFactory.store('meta');
 
   @override
@@ -285,6 +286,36 @@ class SembastLocalStore implements LocalStore {
         for (final contact in server) {
           if (editing.contains(contact.id)) continue;
           await _contacts.record(contact.id).put(txn, contact.toMap());
+        }
+      });
+
+  @override
+  Future<List<Expense>> expenses() async {
+    final rows = await _expenses.find(db);
+    return rows
+        .map((r) => Expense.fromMap(r.value))
+        .where((e) => !e.deleted)
+        .toList()
+      ..sort((a, b) => b.spentAt.compareTo(a.spentAt));
+  }
+
+  @override
+  Future<void> saveExpense(Expense expense) => db.transaction((txn) async {
+        await _expenses.record(expense.id).put(txn, expense.toMap());
+        await _enqueue(txn, const Uuid().v4(), OutboxType.expense, expense.id,
+            expense.toMap());
+      });
+
+  @override
+  Future<void> mergeServerExpenses(List<Expense> server) =>
+      db.transaction((txn) async {
+        final editing = {
+          for (final item in await _readOutbox(txn))
+            if (item.type == OutboxType.expense) item.entityId,
+        };
+        for (final expense in server) {
+          if (editing.contains(expense.id)) continue;
+          await _expenses.record(expense.id).put(txn, expense.toMap());
         }
       });
 

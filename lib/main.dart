@@ -35,6 +35,7 @@ Future<AppController> _createController() async {
   late final AuthService auth;
   late final RemoteGateway gateway;
   late final AiService ai;
+  UserAdmin? userAdmin;
 
   if (Env.hasSupabase) {
     await Supabase.initialize(
@@ -43,6 +44,7 @@ Future<AppController> _createController() async {
     auth = SupabaseAuthService(client, store);
     gateway = SupabaseGateway(client);
     ai = SupabaseAiService(client);
+    userAdmin = SupabaseUserAdmin(client);
   } else {
     await store.seed(demoProducts);
     auth = DemoAuthService(store);
@@ -56,6 +58,7 @@ Future<AppController> _createController() async {
     gateway: gateway,
     ai: ai,
     printer: createPrinter(),
+    userAdmin: userAdmin,
   );
   await controller.start();
   return controller;

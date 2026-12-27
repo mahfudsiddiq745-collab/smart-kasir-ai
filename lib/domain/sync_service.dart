@@ -52,6 +52,7 @@ class SyncService {
       await local.mergeServerProducts(await remote.fetchProducts());
       await local.mergeServerCategories(await remote.fetchCategories());
       await local.mergeServerContacts(await remote.fetchContacts());
+      await local.mergeServerExpenses(await remote.fetchExpenses());
     } on NetworkException {
       return SyncReport(sent: sent, online: false);
     }

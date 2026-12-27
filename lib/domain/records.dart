@@ -38,6 +38,66 @@ class Contact {
       );
 }
 
+class Expense {
+  const Expense({
+    required this.id,
+    required this.spentAt,
+    required this.category,
+    required this.amount,
+    this.note = '',
+    this.deleted = false,
+  });
+
+  final String id;
+  final DateTime spentAt;
+  final String category;
+  final int amount;
+  final String note;
+  final bool deleted;
+
+  Expense copyWith({bool? deleted}) => Expense(
+        id: id,
+        spentAt: spentAt,
+        category: category,
+        amount: amount,
+        note: note,
+        deleted: deleted ?? this.deleted,
+      );
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'spent_at': spentAt.toUtc().toIso8601String(),
+        'category': category,
+        'amount': amount,
+        'note': note,
+        'deleted': deleted,
+      };
+
+  factory Expense.fromMap(Map<String, Object?> m) => Expense(
+        id: m['id'] as String,
+        spentAt: DateTime.parse(m['spent_at'] as String),
+        category: m['category'] as String,
+        amount: (m['amount'] as num).toInt(),
+        note: (m['note'] as String?) ?? '',
+        deleted: (m['deleted'] as bool?) ?? false,
+      );
+}
+
+class ProfitReport {
+  ProfitReport({
+    required this.sales,
+    required this.expenses,
+    required this.complete,
+  });
+
+  final SalesSummary sales;
+  final List<Expense> expenses;
+  final bool complete;
+
+  int get expenseTotal => expenses.fold(0, (sum, e) => sum + e.amount);
+  int get netProfit => sales.profit - expenseTotal;
+}
+
 class PurchaseItem {
   const PurchaseItem({
     required this.productId,
@@ -107,16 +167,17 @@ class Purchase {
 
 class SalesSummary {
   SalesSummary(Iterable<Sale> sales) {
-    final byName = <String, ({int qty, int revenue})>{};
+    final byName = <String, ({int qty, int revenue, int profit})>{};
     for (final sale in sales) {
       count++;
       revenue += sale.total;
       profit += sale.profit;
       for (final item in sale.items) {
-        final old = byName[item.name] ?? (qty: 0, revenue: 0);
+        final old = byName[item.name] ?? (qty: 0, revenue: 0, profit: 0);
         byName[item.name] = (
           qty: old.qty + item.qty,
           revenue: old.revenue + item.subtotal,
+          profit: old.profit + item.profit,
         );
       }
     }
@@ -127,5 +188,8 @@ class SalesSummary {
   int count = 0;
   int revenue = 0;
   int profit = 0;
-  late final List<MapEntry<String, ({int qty, int revenue})>> topItems;
+  late final List<MapEntry<String, ({int qty, int revenue, int profit})>>
+      topItems;
+
+  int get costOfGoods => revenue - profit;
 }

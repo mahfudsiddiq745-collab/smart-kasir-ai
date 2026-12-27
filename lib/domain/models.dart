@@ -212,7 +212,7 @@ class Sale {
       );
 }
 
-enum OutboxType { sale, product, stock, category, purchase, contact }
+enum OutboxType { sale, product, stock, category, purchase, contact, expense }
 
 /// Satu perubahan yang menunggu dikirim ke server.
 class OutboxItem {

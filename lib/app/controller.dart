@@ -18,6 +18,7 @@ class AppController extends ChangeNotifier {
     required RemoteGateway gateway,
     required this.ai,
     required this.printer,
+    this.userAdmin,
   })  : isCloud = gateway.isEnabled,
         _sync = SyncService(store, gateway);
 
@@ -25,6 +26,7 @@ class AppController extends ChangeNotifier {
   final AuthService auth;
   final AiService ai;
   final PrinterService printer;
+  final UserAdmin? userAdmin;
   final bool isCloud;
   final SyncService _sync;
   Timer? _timer;
@@ -33,6 +35,7 @@ class AppController extends ChangeNotifier {
   List<Product> products = [];
   List<String> categories = [];
   List<Contact> contacts = [];
+  List<Expense> expenses = [];
   static const otherCategory = 'Lainnya';
   List<Sale> sales = [];
   List<OutboxItem> outbox = [];
@@ -54,6 +57,7 @@ class AppController extends ChangeNotifier {
     sales = await store.sales();
     outbox = await store.outbox();
     contacts = await store.contacts();
+    expenses = await store.expenses();
     categories = {
       ...await store.categories(),
       for (final p in products) p.category,
@@ -102,6 +106,32 @@ class AppController extends ChangeNotifier {
     await store.saveContact(contact);
     await reload();
     unawaited(sync());
+  }
+
+  Future<void> saveExpense(Expense expense) async {
+    await store.saveExpense(expense);
+    await reload();
+    unawaited(sync());
+  }
+
+  Future<ProfitReport> profitReport(DateTime from, DateTime to) async {
+    var complete = true;
+    if (isCloud) {
+      try {
+        await store.mergeServerExpenses(await _sync.remote.fetchExpenses());
+        await reload();
+      } on NetworkException {
+        complete = false;
+      }
+    }
+    final report = await salesReport(from, to);
+    return ProfitReport(
+      sales: SalesSummary(report.sales),
+      expenses: expenses
+          .where((e) => !e.spentAt.isBefore(from) && e.spentAt.isBefore(to))
+          .toList(),
+      complete: complete && report.complete,
+    );
   }
 
   Future<void> savePurchase(
