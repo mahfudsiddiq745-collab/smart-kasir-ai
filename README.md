@@ -35,7 +35,7 @@ Tanpa Supabase, aplikasi berjalan dalam mode demo:
 ## Menghubungkan Supabase
 
 1. Buat proyek di supabase.com.
-2. **SQL Editor**: jalankan `supabase/migrations/0001_init.sql`, lalu `0002_barcode.sql` dan `0003_stock_category.sql`.
+2. **SQL Editor**: jalankan `supabase/migrations/0001_init.sql`, lalu `0002_barcode.sql`, `0003_stock_category.sql`, dan `0004_purchases_contacts.sql`.
 3. **Authentication**: matikan pendaftaran publik (*Allow new users to sign up*).
 4. **Authentication > Users > Add user**: buat akun pemilik (email terkonfirmasi), salin UID.
 5. **SQL Editor**, ganti UID dan nama:

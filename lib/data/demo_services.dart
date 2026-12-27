@@ -3,6 +3,7 @@ library;
 
 import '../domain/contracts.dart';
 import '../domain/models.dart';
+import '../domain/records.dart';
 
 class DemoAuthService implements AuthService {
   DemoAuthService(this.store);
@@ -54,6 +55,16 @@ class OfflineGateway implements RemoteGateway {
 
   @override
   Future<List<String>> fetchCategories() => throw NetworkException();
+
+  @override
+  Future<List<Contact>> fetchContacts() => throw NetworkException();
+
+  @override
+  Future<List<Sale>> fetchSales(DateTime from, DateTime to) =>
+      throw NetworkException();
+
+  @override
+  Future<List<Purchase>> fetchPurchases() => throw NetworkException();
 }
 
 class UnavailableAiService implements AiService {

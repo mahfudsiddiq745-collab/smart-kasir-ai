@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../domain/contracts.dart';
 import '../domain/models.dart';
+import '../domain/records.dart';
 
 class SembastLocalStore implements LocalStore {
   SembastLocalStore(this.db);
@@ -11,6 +12,8 @@ class SembastLocalStore implements LocalStore {
   final _products = stringMapStoreFactory.store('products');
   final _sales = stringMapStoreFactory.store('sales');
   final _outbox = stringMapStoreFactory.store('outbox');
+  final _contacts = stringMapStoreFactory.store('contacts');
+  final _purchases = stringMapStoreFactory.store('purchases');
   final _meta = stringMapStoreFactory.store('meta');
 
   @override
@@ -118,6 +121,8 @@ class SembastLocalStore implements LocalStore {
         await _outbox.record(item.opId).put(txn, item.toMap());
         if (item.type == OutboxType.sale) {
           await _setSaleStatus(txn, item.entityId, item.status);
+        } else if (item.type == OutboxType.purchase) {
+          await _setPurchaseStatus(txn, item.entityId, item.status);
         }
       });
 
@@ -126,6 +131,8 @@ class SembastLocalStore implements LocalStore {
         await _outbox.record(item.opId).delete(txn);
         if (item.type == OutboxType.sale) {
           await _setSaleStatus(txn, item.entityId, SyncStatus.synced);
+        } else if (item.type == OutboxType.purchase) {
+          await _setPurchaseStatus(txn, item.entityId, SyncStatus.synced);
         }
       });
 
@@ -161,6 +168,15 @@ class SembastLocalStore implements LocalStore {
           if (item.type == OutboxType.stock) {
             unsent[item.entityId] = (unsent[item.entityId] ?? 0) +
                 (item.payload['delta'] as num).toInt();
+            continue;
+          }
+          if (item.type == OutboxType.purchase) {
+            for (final raw in item.payload['items'] as List) {
+              final bought =
+                  PurchaseItem.fromMap(Map<String, Object?>.from(raw as Map));
+              unsent[bought.productId] =
+                  (unsent[bought.productId] ?? 0) + bought.qty;
+            }
             continue;
           }
           if (item.type != OutboxType.sale) continue;
@@ -233,6 +249,71 @@ class SembastLocalStore implements LocalStore {
               : names.add(item.entityId);
         }
         await _writeCategories(txn, names);
+      });
+
+  Future<void> _setPurchaseStatus(
+      DatabaseClient txn, String id, SyncStatus status) async {
+    final row = await _purchases.record(id).get(txn);
+    if (row == null) return;
+    await _purchases.record(id).put(txn, {...row, 'status': status.name});
+  }
+
+  @override
+  Future<List<Contact>> contacts() async {
+    final rows = await _contacts.find(db);
+    return rows
+        .map((r) => Contact.fromMap(r.value))
+        .where((c) => !c.deleted)
+        .toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
+  @override
+  Future<void> saveContact(Contact contact) => db.transaction((txn) async {
+        await _contacts.record(contact.id).put(txn, contact.toMap());
+        await _enqueue(txn, const Uuid().v4(), OutboxType.contact, contact.id,
+            contact.toMap());
+      });
+
+  @override
+  Future<void> mergeServerContacts(List<Contact> server) =>
+      db.transaction((txn) async {
+        final editing = {
+          for (final item in await _readOutbox(txn))
+            if (item.type == OutboxType.contact) item.entityId,
+        };
+        for (final contact in server) {
+          if (editing.contains(contact.id)) continue;
+          await _contacts.record(contact.id).put(txn, contact.toMap());
+        }
+      });
+
+  @override
+  Future<List<Purchase>> purchases() async {
+    final rows = await _purchases.find(db);
+    return rows.map((r) => Purchase.fromMap(r.value)).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  @override
+  Future<void> savePurchase(Purchase purchase) => db.transaction((txn) async {
+        if (await _purchases.record(purchase.id).exists(txn)) return;
+        if (purchase.items.isEmpty) throw StockException('Pembelian kosong.');
+        for (final item in purchase.items) {
+          final row = await _products.record(item.productId).get(txn);
+          final product = row == null ? null : Product.fromMap(row);
+          if (product == null || product.deleted || item.qty <= 0) {
+            throw StockException('${item.name} tidak dapat dibeli.');
+          }
+          await _products.record(product.id).put(
+              txn,
+              product
+                  .copyWith(stock: product.stock + item.qty, cost: item.cost)
+                  .toMap());
+        }
+        await _purchases.record(purchase.id).put(txn, purchase.toMap());
+        await _enqueue(txn, purchase.id, OutboxType.purchase, purchase.id,
+            purchase.toPayload());
       });
 
   @override

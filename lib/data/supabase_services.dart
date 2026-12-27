@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../domain/contracts.dart';
 import '../domain/models.dart';
+import '../domain/records.dart';
 
 const _timeout = Duration(seconds: 20);
 
@@ -102,6 +103,8 @@ class SupabaseGateway implements RemoteGateway {
       OutboxType.product => 'upsert_product',
       OutboxType.stock => 'adjust_stock',
       OutboxType.category => 'set_category',
+      OutboxType.purchase => 'record_purchase',
+      OutboxType.contact => 'set_contact',
     };
     try {
       final result = await client.rpc(function,
@@ -121,6 +124,66 @@ class SupabaseGateway implements RemoteGateway {
     } catch (_) {
       throw NetworkException();
     }
+  }
+
+  /// Membaca semua baris per halaman.
+  Future<List<Map<String, dynamic>>> _all(
+      Future<List<Map<String, dynamic>>> Function(int from, int to)
+          page) async {
+    const size = 500;
+    final all = <Map<String, dynamic>>[];
+    try {
+      for (var from = 0;; from += size) {
+        final rows = await page(from, from + size - 1).timeout(_timeout);
+        all.addAll(rows);
+        if (rows.length < size) return all;
+      }
+    } catch (_) {
+      throw NetworkException();
+    }
+  }
+
+  @override
+  Future<List<Contact>> fetchContacts() async {
+    final rows = await _all((from, to) =>
+        client.from('contacts').select().order('id').range(from, to));
+    return rows.map(Contact.fromMap).toList();
+  }
+
+  @override
+  Future<List<Sale>> fetchSales(DateTime from, DateTime to) async {
+    final rows = await _all((first, last) => client
+        .from('sales')
+        .select('payload')
+        .gte('sold_at', from.toUtc().toIso8601String())
+        .lt('sold_at', to.toUtc().toIso8601String())
+        .order('sold_at')
+        .order('id')
+        .range(first, last));
+    return [
+      for (final row in rows)
+        Sale.fromMap({
+          ...Map<String, Object?>.from(row['payload'] as Map),
+          'status': SyncStatus.synced.name,
+        }),
+    ];
+  }
+
+  @override
+  Future<List<Purchase>> fetchPurchases() async {
+    final rows = await _all((from, to) => client
+        .from('purchases')
+        .select('payload')
+        .order('bought_at')
+        .order('id')
+        .range(from, to));
+    return [
+      for (final row in rows)
+        Purchase.fromMap({
+          ...Map<String, Object?>.from(row['payload'] as Map),
+          'status': SyncStatus.synced.name,
+        }),
+    ];
   }
 
   @override

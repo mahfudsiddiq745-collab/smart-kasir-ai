@@ -117,6 +117,9 @@ class SettingsPage extends StatelessWidget {
                 OutboxType.product => 'Barang ${item.payload['name']}',
                 OutboxType.stock => 'Stok ${item.payload['name']}',
                 OutboxType.category => 'Kategori ${item.entityId}',
+                OutboxType.purchase =>
+                  'Pembelian ${item.entityId.substring(0, 8)}',
+                OutboxType.contact => 'Kontak ${item.payload['name']}',
               }),
               subtitle: Text([
                 syncLabel(item.status),

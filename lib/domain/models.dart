@@ -167,7 +167,11 @@ class Sale {
     required this.items,
     required this.paid,
     this.status = SyncStatus.pending,
+    this.customerName = '',
   });
+
+  /// Kosong untuk pembeli umum.
+  final String customerName;
 
   /// UUID dibuat di perangkat, sehingga kirim ulang tidak menggandakan data.
   final String id;
@@ -189,6 +193,8 @@ class Sale {
         'items': items.map((i) => i.toMap()).toList(),
         'total': total,
         'paid': paid,
+        // Hanya dikirim jika diisi, agar antrean lama tetap sama persis.
+        if (customerName.isNotEmpty) 'customer_name': customerName,
       };
 
   Map<String, Object?> toMap() => {...toPayload(), 'status': status.name};
@@ -201,11 +207,12 @@ class Sale {
             .map((e) => SaleItem.fromMap(Map<String, Object?>.from(e as Map)))
             .toList(),
         paid: (m['paid'] as num).toInt(),
+        customerName: (m['customer_name'] as String?) ?? '',
         status: SyncStatus.values.byName((m['status'] as String?) ?? 'pending'),
       );
 }
 
-enum OutboxType { sale, product, stock, category }
+enum OutboxType { sale, product, stock, category, purchase, contact }
 
 /// Satu perubahan yang menunggu dikirim ke server.
 class OutboxItem {

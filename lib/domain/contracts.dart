@@ -3,6 +3,7 @@
 library;
 
 import 'models.dart';
+import 'records.dart';
 
 class StockException implements Exception {
   StockException(this.message);
@@ -27,6 +28,15 @@ abstract class LocalStore {
   Future<List<String>> categories();
   Future<void> setCategory(String name, {required bool deleted});
   Future<void> mergeServerCategories(List<String> names);
+
+  Future<List<Contact>> contacts();
+  Future<void> saveContact(Contact contact);
+  Future<void> mergeServerContacts(List<Contact> contacts);
+
+  Future<List<Purchase>> purchases();
+
+  /// Menyimpan pembelian, menambah stok, dan mengantre, secara atomik.
+  Future<void> savePurchase(Purchase purchase);
 
   /// Antrean yang belum dikonfirmasi server, urut dari yang terlama.
   Future<List<OutboxItem>> outbox();
@@ -63,6 +73,9 @@ abstract class RemoteGateway {
   Future<PushResult> push(OutboxItem item);
   Future<List<Product>> fetchProducts();
   Future<List<String>> fetchCategories();
+  Future<List<Contact>> fetchContacts();
+  Future<List<Sale>> fetchSales(DateTime from, DateTime to);
+  Future<List<Purchase>> fetchPurchases();
 }
 
 class AuthException implements Exception {

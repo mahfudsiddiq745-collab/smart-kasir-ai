@@ -41,6 +41,8 @@ List<String> buildReceipt(Sale sale, String storeName, PaperSize size) {
     center(storeName),
     center(tanggalJam(sale.createdAt)),
     center('No: ${sale.id.substring(0, 8).toUpperCase()}'),
+    if (sale.customerName.isNotEmpty)
+      ...wrap('Pelanggan: ${sale.customerName}'),
     line,
     for (final item in sale.items) ...[
       ...wrap(item.name),

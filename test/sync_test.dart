@@ -3,6 +3,7 @@ import 'package:sembast/sembast_memory.dart';
 import 'package:smart_kasir_ai/data/sembast_local_store.dart';
 import 'package:smart_kasir_ai/domain/contracts.dart';
 import 'package:smart_kasir_ai/domain/models.dart';
+import 'package:smart_kasir_ai/domain/records.dart';
 import 'package:smart_kasir_ai/domain/sync_service.dart';
 
 class FakeGateway implements RemoteGateway {
@@ -23,6 +24,15 @@ class FakeGateway implements RemoteGateway {
 
   @override
   Future<List<String>> fetchCategories() async => [];
+
+  @override
+  Future<List<Contact>> fetchContacts() async => [];
+
+  @override
+  Future<List<Sale>> fetchSales(DateTime from, DateTime to) async => [];
+
+  @override
+  Future<List<Purchase>> fetchPurchases() async => [];
 
   @override
   Future<List<Product>> fetchProducts() async {
@@ -127,6 +137,38 @@ void main() {
     await store.mergeServerCategories(['Minuman']);
     expect(await store.categories(),
         containsAll(<String>['Alat Tulis', 'Minuman']));
+  });
+
+  test('pembelian menambah stok sekali saja dan memperbarui modal', () async {
+    final purchase = Purchase(
+      id: 'beli-1',
+      createdAt: DateTime(2026, 1, 1),
+      items: const [
+        PurchaseItem(productId: 'p1', name: 'Pulpen', qty: 5, cost: 2200),
+      ],
+    );
+    await store.savePurchase(purchase);
+    await store.savePurchase(purchase);
+    final saved = (await store.products()).single;
+    expect(saved.stock, 15);
+    expect(saved.cost, 2200);
+    await store.mergeServerProducts([product]);
+    expect((await store.products()).single.stock, 15);
+    await sync.syncNow();
+    expect((await store.purchases()).single.status, SyncStatus.synced);
+  });
+
+  test('ringkasan penjualan dan nama pelanggan', () {
+    final first = sale();
+    final summary = SalesSummary([first, sale(id: 'sale-2', qty: 3)]);
+    expect(summary.count, 2);
+    expect(summary.revenue, 15000);
+    expect(summary.profit, 5000);
+    expect(summary.topItems.single.value.qty, 5);
+    expect(first.toPayload().containsKey('customer_name'), isFalse);
+    expect(
+        Sale.fromMap({...first.toMap(), 'customer_name': 'Budi'}).customerName,
+        'Budi');
   });
 
   test('ubah barang menaikkan versi tanpa menimpa stok', () async {

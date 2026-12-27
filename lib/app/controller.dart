@@ -7,6 +7,7 @@ import '../domain/cart.dart';
 import '../domain/contracts.dart';
 import '../domain/models.dart';
 import '../domain/printing.dart';
+import '../domain/records.dart';
 import '../domain/sync_service.dart';
 
 /// Penghubung antara tampilan dan logika bisnis.
@@ -31,6 +32,7 @@ class AppController extends ChangeNotifier {
   AppUser? user;
   List<Product> products = [];
   List<String> categories = [];
+  List<Contact> contacts = [];
   static const otherCategory = 'Lainnya';
   List<Sale> sales = [];
   List<OutboxItem> outbox = [];
@@ -51,6 +53,7 @@ class AppController extends ChangeNotifier {
     products = await store.products();
     sales = await store.sales();
     outbox = await store.outbox();
+    contacts = await store.contacts();
     categories = {
       ...await store.categories(),
       for (final p in products) p.category,
@@ -92,13 +95,79 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<Sale> checkout(int paid) async {
+  List<Contact> contactsOf(ContactKind kind) =>
+      contacts.where((c) => c.kind == kind).toList();
+
+  Future<void> saveContact(Contact contact) async {
+    await store.saveContact(contact);
+    await reload();
+    unawaited(sync());
+  }
+
+  Future<void> savePurchase(
+      String supplierName, List<PurchaseItem> items) async {
+    await store.savePurchase(Purchase(
+      id: const Uuid().v4(),
+      createdAt: DateTime.now(),
+      supplierName: supplierName,
+      items: List.of(items),
+    ));
+    await reload();
+    unawaited(sync());
+  }
+
+  /// Riwayat dari server digabung dengan yang belum terkirim.
+  Future<List<Purchase>> purchaseHistory() async {
+    final byId = <String, Purchase>{};
+    if (isCloud) {
+      try {
+        for (final p in await _sync.remote.fetchPurchases()) {
+          byId[p.id] = p;
+        }
+      } on NetworkException {
+        // Offline: tampilkan data perangkat ini saja.
+      }
+    }
+    for (final p in await store.purchases()) {
+      byId.putIfAbsent(p.id, () => p);
+    }
+    return byId.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  /// [complete] false berarti hanya data perangkat ini.
+  Future<({List<Sale> sales, bool complete})> salesReport(
+      DateTime from, DateTime to) async {
+    final byId = <String, Sale>{};
+    var complete = false;
+    if (isCloud) {
+      try {
+        for (final s in await _sync.remote.fetchSales(from, to)) {
+          byId[s.id] = s;
+        }
+        complete = true;
+      } on NetworkException {
+        complete = false;
+      }
+    }
+    for (final s in await store.sales()) {
+      if (!s.createdAt.isBefore(from) && s.createdAt.isBefore(to)) {
+        byId.putIfAbsent(s.id, () => s);
+      }
+    }
+    final list = byId.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return (sales: list, complete: complete);
+  }
+
+  Future<Sale> checkout(int paid, {String customerName = ''}) async {
     final sale = Sale(
       id: const Uuid().v4(),
       createdAt: DateTime.now(),
       cashierId: user!.id,
       items: cart.toItems(),
       paid: paid,
+      customerName: customerName,
     );
     await store.saveSale(sale);
     cart.clear();

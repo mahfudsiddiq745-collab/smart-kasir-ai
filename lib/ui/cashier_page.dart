@@ -7,6 +7,7 @@ import '../domain/cart.dart';
 import '../domain/contracts.dart';
 import '../domain/models.dart';
 import '../domain/printing.dart';
+import '../domain/records.dart';
 import 'beep.dart';
 import 'scanner_page.dart';
 
@@ -309,6 +310,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   final _paid = TextEditingController();
   bool _busy = false;
   String? _error;
+  String _customer = '';
 
   @override
   void dispose() {
@@ -320,8 +322,8 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     if (_busy) return; // Mencegah tombol ditekan dua kali.
     setState(() => _busy = true);
     try {
-      final sale =
-          await widget.controller.checkout(parseRupiah(_paid.text));
+      final sale = await widget.controller
+          .checkout(parseRupiah(_paid.text), customerName: _customer);
       if (mounted) Navigator.pop(context, sale);
     } on StockException catch (e) {
       if (mounted) {
@@ -344,11 +346,30 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   Widget build(BuildContext context) {
     final total = widget.controller.cart.total;
     final change = parseRupiah(_paid.text) - total;
+    final customers = {
+      for (final c in widget.controller.contactsOf(ContactKind.pelanggan))
+        c.name,
+    };
     return AlertDialog(
+      scrollable: true,
       title: Text('Total ${rupiah(total)}'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (customers.isNotEmpty) ...[
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue: _customer,
+              decoration: const InputDecoration(labelText: 'Pelanggan'),
+              items: [
+                const DropdownMenuItem(value: '', child: Text('Umum')),
+                for (final name in customers)
+                  DropdownMenuItem(value: name, child: Text(name)),
+              ],
+              onChanged: (v) => _customer = v ?? '',
+            ),
+            const SizedBox(height: 12),
+          ],
           TextField(
             controller: _paid,
             autofocus: true,
