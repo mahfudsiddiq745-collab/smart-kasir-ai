@@ -96,6 +96,10 @@ Folder `android/` dibuat otomatis oleh `tool/setup_platforms.py`.
 - **Kamera:** ikon scan di halaman Kasir atau di form barang.
 - **Alat scanner USB/Bluetooth** (mode keyboard, akhiran Enter): ketuk kotak pencarian di Kasir, lalu scan.
 
+## Tombol keyboard di Kasir
+
+**F8** membuka pembayaran, F8 lagi menyimpan (setelah uang diterima cukup), dan F8 sekali lagi memulai transaksi baru.
+
 ## Sinkronisasi
 
 - Setiap transaksi punya UUID; server menolak penggandaan.

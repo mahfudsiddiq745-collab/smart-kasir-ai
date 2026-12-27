@@ -9,6 +9,7 @@ import '../domain/models.dart';
 import '../domain/printing.dart';
 import '../domain/records.dart';
 import 'beep.dart';
+import 'f8_shortcut.dart';
 import 'scanner_page.dart';
 
 class CashierPage extends StatefulWidget {
@@ -89,6 +90,10 @@ class _CashierPageState extends State<CashierPage> {
     );
   }
 
+  void _payByKey() {
+    if (!c.cart.isEmpty) _pay();
+  }
+
   Widget _cart({VoidCallback? onPay}) {
     return Column(
       children: [
@@ -135,7 +140,7 @@ class _CashierPageState extends State<CashierPage> {
               const SizedBox(height: 8),
               FilledButton(
                 onPressed: c.cart.isEmpty ? null : onPay ?? _pay,
-                child: const Text('BAYAR'),
+                child: const Text('BAYAR (F8)'),
               ),
             ],
           ),
@@ -271,14 +276,17 @@ class _CashierPageState extends State<CashierPage> {
     );
 
     if (wide) {
-      return Row(
-        children: [
-          Expanded(child: catalog),
-          SizedBox(width: 360, child: Material(child: _cart())),
-        ],
+      return F8Shortcut(
+        onPressed: _payByKey,
+        child: Row(
+          children: [
+            Expanded(child: catalog),
+            SizedBox(width: 360, child: Material(child: _cart())),
+          ],
+        ),
       );
     }
-    return Column(
+    final narrow = Column(
       children: [
         Expanded(child: catalog),
         Padding(
@@ -294,6 +302,7 @@ class _CashierPageState extends State<CashierPage> {
         ),
       ],
     );
+    return F8Shortcut(onPressed: _payByKey, child: narrow);
   }
 }
 
@@ -350,7 +359,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
       for (final c in widget.controller.contactsOf(ContactKind.pelanggan))
         c.name,
     };
-    return AlertDialog(
+    final dialog = AlertDialog(
       scrollable: true,
       title: Text('Total ${rupiah(total)}'),
       content: Column(
@@ -397,9 +406,15 @@ class _PaymentDialogState extends State<_PaymentDialog> {
         ),
         FilledButton(
           onPressed: _busy || change < 0 ? null : _save,
-          child: const Text('Simpan'),
+          child: const Text('Simpan (F8)'),
         ),
       ],
+    );
+    return F8Shortcut(
+      onPressed: () {
+        if (change >= 0) _save();
+      },
+      child: dialog,
     );
   }
 }
@@ -420,7 +435,7 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
   @override
   Widget build(BuildContext context) {
     final lines = buildReceipt(widget.sale, Env.storeName, _size);
-    return AlertDialog(
+    final dialog = AlertDialog(
       title: const Text('Transaksi tersimpan di perangkat'),
       content: SingleChildScrollView(
         child: Column(
@@ -447,9 +462,13 @@ class _ReceiptDialogState extends State<_ReceiptDialog> {
       actions: [
         FilledButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Transaksi baru'),
+          child: const Text('Transaksi baru (F8)'),
         ),
       ],
+    );
+    return F8Shortcut(
+      onPressed: () => Navigator.pop(context),
+      child: dialog,
     );
   }
 }
