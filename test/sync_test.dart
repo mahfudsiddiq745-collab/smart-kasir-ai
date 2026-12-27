@@ -1,0 +1,114 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast_memory.dart';
+import 'package:smart_kasir_ai/data/sembast_local_store.dart';
+import 'package:smart_kasir_ai/domain/contracts.dart';
+import 'package:smart_kasir_ai/domain/models.dart';
+import 'package:smart_kasir_ai/domain/sync_service.dart';
+
+class FakeGateway implements RemoteGateway {
+  bool offline = false;
+  PushResult result = PushResult.accepted;
+  int pushes = 0;
+  List<Product> server = [];
+
+  @override
+  bool get isEnabled => true;
+
+  @override
+  Future<PushResult> push(OutboxItem item) async {
+    if (offline) throw NetworkException();
+    pushes++;
+    return result;
+  }
+
+  @override
+  Future<List<Product>> fetchProducts() async {
+    if (offline) throw NetworkException();
+    return server;
+  }
+}
+
+const product = Product(
+    id: 'p1', name: 'Pulpen', category: 'ATK', price: 3000, cost: 2000, stock: 10);
+
+Sale sale({String id = 'sale-1', int qty = 2}) => Sale(
+      id: id,
+      createdAt: DateTime(2026, 1, 1),
+      cashierId: 'k',
+      items: [
+        SaleItem(
+            productId: 'p1', name: 'Pulpen', price: 3000, cost: 2000, qty: qty),
+      ],
+      paid: 100000,
+    );
+
+void main() {
+  late SembastLocalStore store;
+  late FakeGateway gateway;
+  late SyncService sync;
+
+  setUp(() async {
+    final db = await newDatabaseFactoryMemory().openDatabase('test.db');
+    store = SembastLocalStore(db);
+    await store.seed([product]);
+    gateway = FakeGateway();
+    sync = SyncService(store, gateway);
+  });
+
+  test('penjualan yang sama tidak tersimpan dua kali', () async {
+    await store.saveSale(sale());
+    await store.saveSale(sale());
+    expect((await store.sales()).length, 1);
+    expect((await store.outbox()).length, 1);
+    expect((await store.products()).single.stock, 8);
+  });
+
+  test('stok kurang membatalkan seluruh transaksi', () async {
+    await expectLater(
+        store.saveSale(sale(qty: 11)), throwsA(isA<StockException>()));
+    expect(await store.sales(), isEmpty);
+    expect(await store.outbox(), isEmpty);
+  });
+
+  test('offline: tetap menunggu, tidak dianggap tersinkron', () async {
+    await store.saveSale(sale());
+    gateway.offline = true;
+    final report = await sync.syncNow();
+    expect(report.online, isFalse);
+    expect((await store.sales()).single.status, SyncStatus.pending);
+    expect((await store.outbox()).length, 1);
+  });
+
+  for (final result in [PushResult.accepted, PushResult.duplicate]) {
+    test('konfirmasi server ($result) menandai tersinkron', () async {
+      await store.saveSale(sale());
+      gateway.result = result;
+      await sync.syncNow();
+      expect((await store.sales()).single.status, SyncStatus.synced);
+      expect(await store.outbox(), isEmpty);
+    });
+  }
+
+  test('konflik disimpan dan tidak dikirim berulang', () async {
+    await store.saveSale(sale());
+    gateway.result = PushResult.conflict;
+    await sync.syncNow();
+    await sync.syncNow();
+    expect((await store.sales()).single.status, SyncStatus.conflict);
+    expect(gateway.pushes, 1);
+  });
+
+  test('stok server dikurangi penjualan yang belum terkirim', () async {
+    await store.saveSale(sale());
+    await store.mergeServerProducts([product.copyWith(stock: 20)]);
+    expect((await store.products()).single.stock, 18);
+  });
+
+  test('ubah barang menaikkan versi tanpa menimpa stok', () async {
+    await store.saveProduct(product.copyWith(price: 3500, stock: 999));
+    final saved = (await store.products()).single;
+    expect(saved.version, 1);
+    expect(saved.stock, 10);
+    expect((await store.outbox()).single.payload['base_version'], 0);
+  });
+}

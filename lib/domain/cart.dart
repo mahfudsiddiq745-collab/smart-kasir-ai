@@ -1,0 +1,46 @@
+import 'models.dart';
+
+class CartLine {
+  CartLine(this.product, this.qty);
+
+  final Product product;
+  int qty;
+
+  int get subtotal => product.price * qty;
+}
+
+class Cart {
+  final Map<String, CartLine> _lines = {};
+
+  List<CartLine> get lines => _lines.values.toList();
+  bool get isEmpty => _lines.isEmpty;
+  int get count => _lines.values.fold(0, (s, l) => s + l.qty);
+  int get total => _lines.values.fold(0, (s, l) => s + l.subtotal);
+
+  /// Mengembalikan false jika stok tidak cukup.
+  bool add(Product product) =>
+      setQty(product, (_lines[product.id]?.qty ?? 0) + 1);
+
+  bool setQty(Product product, int qty) {
+    if (qty <= 0) {
+      _lines.remove(product.id);
+      return true;
+    }
+    if (product.tracksStock && qty > product.stock) return false;
+    _lines[product.id] = CartLine(product, qty);
+    return true;
+  }
+
+  void clear() => _lines.clear();
+
+  List<SaleItem> toItems() => [
+        for (final l in _lines.values)
+          SaleItem(
+            productId: l.product.id,
+            name: l.product.name,
+            price: l.product.price,
+            cost: l.product.cost,
+            qty: l.qty,
+          ),
+      ];
+}

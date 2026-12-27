@@ -1,0 +1,373 @@
+import 'package:flutter/material.dart';
+
+import '../app/controller.dart';
+import '../core/env.dart';
+import '../core/format.dart';
+import '../domain/contracts.dart';
+import '../domain/models.dart';
+import '../domain/printing.dart';
+
+class CashierPage extends StatefulWidget {
+  const CashierPage({super.key, required this.controller});
+
+  final AppController controller;
+
+  @override
+  State<CashierPage> createState() => _CashierPageState();
+}
+
+class _CashierPageState extends State<CashierPage> {
+  String _query = '';
+
+  AppController get c => widget.controller;
+
+  void _message(String text) {
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _pay() async {
+    final sale = await showDialog<Sale>(
+      context: context,
+      builder: (_) => _PaymentDialog(controller: c),
+    );
+    if (sale == null || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _ReceiptDialog(sale: sale, printer: c.printer),
+    );
+  }
+
+  Widget _cart({VoidCallback? onPay}) {
+    return Column(
+      children: [
+        Expanded(
+          child: c.cart.isEmpty
+              ? const Center(child: Text('Keranjang kosong'))
+              : ListView(
+                  children: [
+                    for (final line in c.cart.lines)
+                      ListTile(
+                        title: Text(line.product.name),
+                        subtitle: Text(rupiah(line.subtotal)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Kurangi',
+                              icon: const Icon(Icons.remove_circle_outline),
+                              onPressed: () => c.changeCart((cart) => cart
+                                  .setQty(line.product, line.qty - 1)),
+                            ),
+                            TextButton(
+                              onPressed: () => _editQty(line.product, line.qty),
+                              child: Text('${line.qty}'),
+                            ),
+                            IconButton(
+                              tooltip: 'Tambah',
+                              icon: const Icon(Icons.add_circle_outline),
+                              onPressed: () => _add(line.product),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Total: ${rupiah(c.cart.total)}',
+                  style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: c.cart.isEmpty ? null : onPay ?? _pay,
+                child: const Text('BAYAR'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _add(Product product) {
+    var ok = true;
+    c.changeCart((cart) => ok = cart.add(product));
+    if (!ok) _message('Stok ${product.name} tidak cukup.');
+  }
+
+  /// Untuk jumlah besar, misalnya fotokopi 250 lembar.
+  Future<void> _editQty(Product product, int current) async {
+    var text = '$current';
+    final qty = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(product.name),
+        content: TextFormField(
+          initialValue: text,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Jumlah'),
+          onChanged: (v) => text = v,
+          onFieldSubmitted: (v) => Navigator.pop(context, int.tryParse(v)),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(context, int.tryParse(text)),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    if (qty == null || !mounted) return;
+    var ok = true;
+    c.changeCart((cart) => ok = cart.setQty(product, qty));
+    if (!ok) _message('Stok ${product.name} tidak cukup.');
+  }
+
+  Future<void> _openCart() async {
+    final pay = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheet) => FractionallySizedBox(
+        heightFactor: 0.8,
+        child: ListenableBuilder(
+          listenable: c,
+          builder: (_, __) => _cart(onPay: () => Navigator.pop(sheet, true)),
+        ),
+      ),
+    );
+    if (pay == true && mounted) await _pay();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final found = c.products
+        .where((p) => p.name.toLowerCase().contains(_query.toLowerCase()))
+        .toList();
+
+    final catalog = Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: TextField(
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Cari barang...',
+            ),
+            onChanged: (v) => setState(() => _query = v),
+          ),
+        ),
+        Expanded(
+          child: found.isEmpty
+              ? const Center(child: Text('Barang tidak ditemukan'))
+              : GridView.builder(
+                  padding: const EdgeInsets.all(12),
+                  gridDelegate:
+                      const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 220,
+                    mainAxisExtent: 136,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                  ),
+                  itemCount: found.length,
+                  itemBuilder: (_, i) {
+                    final p = found[i];
+                    return Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => _add(p),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(p.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis),
+                              Text(rupiah(p.price),
+                                  style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold)),
+                              Text(p.tracksStock ? 'Stok ${p.stock}' : 'Jasa'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+
+    if (wide) {
+      return Row(
+        children: [
+          Expanded(child: catalog),
+          SizedBox(width: 360, child: Material(child: _cart())),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        Expanded(child: catalog),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: c.cart.isEmpty ? null : _openCart,
+              icon: const Icon(Icons.shopping_basket),
+              label: Text('${c.cart.count} item • ${rupiah(c.cart.total)}'),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PaymentDialog extends StatefulWidget {
+  const _PaymentDialog({required this.controller});
+
+  final AppController controller;
+
+  @override
+  State<_PaymentDialog> createState() => _PaymentDialogState();
+}
+
+class _PaymentDialogState extends State<_PaymentDialog> {
+  final _paid = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _paid.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_busy) return; // Mencegah tombol ditekan dua kali.
+    setState(() => _busy = true);
+    try {
+      final sale =
+          await widget.controller.checkout(parseRupiah(_paid.text));
+      if (mounted) Navigator.pop(context, sale);
+    } on StockException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.message;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = 'Transaksi gagal disimpan: $e';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = widget.controller.cart.total;
+    final change = parseRupiah(_paid.text) - total;
+    return AlertDialog(
+      title: Text('Total ${rupiah(total)}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _paid,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: 'Uang diterima',
+              errorText: _error,
+            ),
+            onChanged: (_) => setState(() => _error = null),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () => setState(() => _paid.text = '$total'),
+            child: const Text('Uang pas'),
+          ),
+          Text(change >= 0
+              ? 'Kembalian ${rupiah(change)}'
+              : 'Kurang ${rupiah(-change)}'),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: _busy || change < 0 ? null : _save,
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReceiptDialog extends StatefulWidget {
+  const _ReceiptDialog({required this.sale, required this.printer});
+
+  final Sale sale;
+  final PrinterService printer;
+
+  @override
+  State<_ReceiptDialog> createState() => _ReceiptDialogState();
+}
+
+class _ReceiptDialogState extends State<_ReceiptDialog> {
+  PaperSize _size = PaperSize.mm58;
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = buildReceipt(widget.sale, Env.storeName, _size);
+    return AlertDialog(
+      title: const Text('Transaksi tersimpan di perangkat'),
+      content: SingleChildScrollView(
+        child: Column(
+          children: [
+            SegmentedButton<PaperSize>(
+              segments: const [
+                ButtonSegment(value: PaperSize.mm58, label: Text('58 mm')),
+                ButtonSegment(value: PaperSize.mm80, label: Text('80 mm')),
+              ],
+              selected: {_size},
+              onSelectionChanged: (s) => setState(() => _size = s.first),
+            ),
+            const SizedBox(height: 12),
+            FittedBox(
+              child: Text(lines.join('\n'),
+                  style: const TextStyle(fontFamily: 'monospace')),
+            ),
+            const SizedBox(height: 12),
+            Text(widget.printer.description,
+                style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+      ),
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Transaksi baru'),
+        ),
+      ],
+    );
+  }
+}
