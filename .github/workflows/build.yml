@@ -10,8 +10,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://mwulpuwgklokzmzjqxcq.supabase.co' }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13dWxwdXdna2xva3ptempxeGNxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNTU5MzgsImV4cCI6MjExMzkzMTkzOH0.VrYUi_SQka2dg7r_3ulSXIcLEEnQgt3yUf_HTgIY_VI' }}
       STORE_NAME: ${{ vars.STORE_NAME }}
     steps:
       - uses: actions/checkout@v4

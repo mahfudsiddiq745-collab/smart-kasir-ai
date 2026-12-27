@@ -145,3 +145,6 @@ revoke execute on function public.upsert_product(jsonb) from public, anon;
 grant execute on function public.record_sale(jsonb) to authenticated;
 grant execute on function public.upsert_product(jsonb) to authenticated;
 grant select on public.profiles, public.products, public.sales to authenticated;
+
+revoke execute on function public.my_role() from public, anon;
+grant execute on function public.my_role() to authenticated;

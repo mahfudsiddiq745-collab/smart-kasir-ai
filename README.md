@@ -2,7 +2,7 @@
 
 Aplikasi kasir untuk toko ATK, makanan, minuman, dan fotokopi (Android dan Web).
 
-> Status: **tahap 1**. Kode belum pernah dikompilasi. Pengujian pertama terjadi di GitHub Actions.
+> Status: **tahap 1**. Build APK dan Web diuji lewat GitHub Actions.
 > Jangan dipakai untuk transaksi sungguhan dulu.
 
 ## Cara termudah (tanpa memasang Flutter)
