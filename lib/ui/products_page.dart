@@ -3,7 +3,9 @@ import 'package:uuid/uuid.dart';
 
 import '../app/controller.dart';
 import '../core/format.dart';
+import '../domain/cart.dart';
 import '../domain/models.dart';
+import 'scanner_page.dart';
 
 /// Halaman produk sementara: daftar, cari, tambah, dan ubah.
 class ProductsPage extends StatefulWidget {
@@ -21,7 +23,12 @@ class _ProductsPageState extends State<ProductsPage> {
   Future<void> _edit(Product? product) async {
     final result = await showDialog<Product>(
       context: context,
-      builder: (_) => _ProductDialog(product: product),
+      builder: (_) => _ProductDialog(
+        product: product,
+        others: widget.controller.products
+            .where((p) => p.id != product?.id)
+            .toList(),
+      ),
     );
     if (result != null) await widget.controller.saveProduct(result);
   }
@@ -30,7 +37,7 @@ class _ProductsPageState extends State<ProductsPage> {
   Widget build(BuildContext context) {
     final owner = widget.controller.user!.isOwner;
     final list = widget.controller.products
-        .where((p) => '${p.name} ${p.category}'
+        .where((p) => '${p.name} ${p.category} ${p.barcode}'
             .toLowerCase()
             .contains(_query.toLowerCase()))
         .toList();
@@ -79,9 +86,10 @@ class _ProductsPageState extends State<ProductsPage> {
 }
 
 class _ProductDialog extends StatefulWidget {
-  const _ProductDialog({this.product});
+  const _ProductDialog({this.product, required this.others});
 
   final Product? product;
+  final List<Product> others;
 
   @override
   State<_ProductDialog> createState() => _ProductDialogState();
@@ -96,11 +104,12 @@ class _ProductDialogState extends State<_ProductDialog> {
   late final _cost =
       TextEditingController(text: widget.product?.cost.toString());
   late final _stock = TextEditingController(text: '0');
+  late final _barcode = TextEditingController(text: widget.product?.barcode);
   late bool _tracksStock = widget.product?.tracksStock ?? true;
 
   @override
   void dispose() {
-    for (final c in [_name, _category, _price, _cost, _stock]) {
+    for (final c in [_name, _category, _price, _cost, _stock, _barcode]) {
       c.dispose();
     }
     super.dispose();
@@ -120,6 +129,14 @@ class _ProductDialogState extends State<_ProductDialog> {
     );
   }
 
+  Future<void> _scan() async {
+    final code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const ScannerPage()),
+    );
+    if (code != null && mounted) _barcode.text = code;
+  }
+
   void _save() {
     if (!_form.currentState!.validate()) return;
     final old = widget.product;
@@ -135,6 +152,7 @@ class _ProductDialogState extends State<_ProductDialog> {
         minStock: old?.minStock ?? 5,
         tracksStock: _tracksStock,
         version: old?.version ?? 0,
+        barcode: _barcode.text.trim(),
       ),
     );
   }
@@ -152,6 +170,26 @@ class _ProductDialogState extends State<_ProductDialog> {
               children: [
                 const SizedBox(height: 8),
                 _field(_name, 'Nama barang'),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: TextFormField(
+                    controller: _barcode,
+                    decoration: InputDecoration(
+                      labelText: 'Barcode (boleh kosong)',
+                      suffixIcon: IconButton(
+                        tooltip: 'Scan dengan kamera',
+                        icon: const Icon(Icons.qr_code_scanner),
+                        onPressed: _scan,
+                      ),
+                    ),
+                    validator: (v) {
+                      final same = findByBarcode(widget.others, v ?? '');
+                      return same == null
+                          ? null
+                          : 'Sudah dipakai ${same.name}';
+                    },
+                  ),
+                ),
                 _field(_category, 'Kategori'),
                 _field(_price, 'Harga jual', number: true),
                 _field(_cost, 'Harga modal', number: true),

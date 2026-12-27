@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../app/controller.dart';
 import '../core/env.dart';
 import '../core/format.dart';
+import '../domain/cart.dart';
 import '../domain/contracts.dart';
 import '../domain/models.dart';
 import '../domain/printing.dart';
+import 'scanner_page.dart';
 
 class CashierPage extends StatefulWidget {
   const CashierPage({super.key, required this.controller});
@@ -18,8 +20,49 @@ class CashierPage extends StatefulWidget {
 
 class _CashierPageState extends State<CashierPage> {
   String _query = '';
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
 
   AppController get c => widget.controller;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  /// Menambah barang dari barcode dan mengembalikan pesan hasilnya.
+  String _addByCode(String code) {
+    final product = findByBarcode(c.products, code);
+    if (product == null) return 'Barcode $code belum terdaftar.';
+    var ok = true;
+    c.changeCart((cart) => ok = cart.add(product));
+    return ok
+        ? '${product.name} masuk keranjang (${c.cart.count} item).'
+        : 'Stok ${product.name} tidak cukup.';
+  }
+
+  /// Alat scanner USB/Bluetooth mengetik kode lalu menekan Enter.
+  void _submitSearch(String text) {
+    if (findByBarcode(c.products, text) != null) {
+      _message(_addByCode(text));
+      _search.clear();
+      setState(() => _query = '');
+    } else if (RegExp(r'^\d{6,}$').hasMatch(text.trim())) {
+      _message('Barcode ${text.trim()} belum terdaftar.');
+      _search.clear();
+      setState(() => _query = '');
+    }
+    _searchFocus.requestFocus();
+  }
+
+  Future<void> _openScanner() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => ScannerPage(onCode: _addByCode)),
+    );
+  }
 
   void _message(String text) {
     ScaffoldMessenger.of(context)
@@ -149,7 +192,9 @@ class _CashierPageState extends State<CashierPage> {
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final found = c.products
-        .where((p) => p.name.toLowerCase().contains(_query.toLowerCase()))
+        .where((p) => '${p.name} ${p.barcode}'
+            .toLowerCase()
+            .contains(_query.toLowerCase()))
         .toList();
 
     final catalog = Column(
@@ -157,11 +202,21 @@ class _CashierPageState extends State<CashierPage> {
         Padding(
           padding: const EdgeInsets.all(12),
           child: TextField(
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Cari barang...',
+            controller: _search,
+            focusNode: _searchFocus,
+            autofocus: wide,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: 'Cari atau scan barang...',
+              suffixIcon: IconButton(
+                tooltip: 'Scan dengan kamera',
+                icon: const Icon(Icons.qr_code_scanner),
+                onPressed: _openScanner,
+              ),
             ),
             onChanged: (v) => setState(() => _query = v),
+            onEditingComplete: () {},
+            onSubmitted: _submitSearch,
           ),
         ),
         Expanded(

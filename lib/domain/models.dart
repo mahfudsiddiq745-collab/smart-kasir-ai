@@ -34,6 +34,7 @@ class Product {
     this.minStock = 5,
     this.tracksStock = true,
     this.version = 0,
+    this.barcode = '',
   });
 
   final String id;
@@ -50,6 +51,9 @@ class Product {
   /// Dipakai untuk mendeteksi konflik antar perangkat.
   final int version;
 
+  /// Kosong jika barang tidak punya barcode.
+  final String barcode;
+
   bool get isLowStock => tracksStock && stock <= minStock;
 
   Product copyWith({
@@ -61,6 +65,7 @@ class Product {
     int? minStock,
     bool? tracksStock,
     int? version,
+    String? barcode,
   }) =>
       Product(
         id: id,
@@ -72,6 +77,7 @@ class Product {
         minStock: minStock ?? this.minStock,
         tracksStock: tracksStock ?? this.tracksStock,
         version: version ?? this.version,
+        barcode: barcode ?? this.barcode,
       );
 
   Map<String, Object?> toMap() => {
@@ -84,6 +90,7 @@ class Product {
         'min_stock': minStock,
         'tracks_stock': tracksStock,
         'version': version,
+        'barcode': barcode,
       };
 
   factory Product.fromMap(Map<String, Object?> m) => Product(
@@ -96,6 +103,7 @@ class Product {
         minStock: (m['min_stock'] as num).toInt(),
         tracksStock: m['tracks_stock'] as bool,
         version: (m['version'] as num).toInt(),
+        barcode: (m['barcode'] as String?) ?? '',
       );
 }
 

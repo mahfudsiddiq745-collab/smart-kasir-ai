@@ -27,6 +27,12 @@ def main() -> None:
     # APK release membutuhkan izin internet secara eksplisit.
     if PERMISSION not in text:
         text = text.replace("<application", f"{PERMISSION}\n    <application", 1)
+    if "android.permission.CAMERA" not in text:
+        text = text.replace(
+            "<application",
+            '<uses-permission android:name="android.permission.CAMERA"/>\n'
+            '    <uses-feature android:name="android.hardware.camera" '
+            'android:required="false"/>\n    <application', 1)
     text = text.replace('android:label="smart_kasir_ai"',
                         'android:label="Smart Kasir AI"')
     MANIFEST.write_text(text, encoding="utf-8")

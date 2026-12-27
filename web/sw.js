@@ -28,7 +28,7 @@ self.addEventListener('fetch', (event) => {
   const request = event.request;
   const url = new URL(request.url);
   const cacheable = url.origin === self.location.origin ||
-    url.hostname === 'fonts.gstatic.com';
+    ['fonts.gstatic.com', 'cdn.jsdelivr.net', 'unpkg.com'].includes(url.hostname);
   if (request.method !== 'GET' || !cacheable) return;
 
   event.respondWith((async () => {

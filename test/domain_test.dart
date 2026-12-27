@@ -9,6 +9,16 @@ void main() {
   const product = Product(
       id: 'p1', name: 'Pulpen', category: 'ATK', price: 3000, cost: 2000, stock: 2);
 
+  test('mencari barang lewat barcode', () {
+    final item = product.copyWith(barcode: '8991234567890');
+    expect(findByBarcode([item], ' 8991234567890 ')?.id, 'p1');
+    expect(findByBarcode([item], '123'), isNull);
+    expect(findByBarcode([product], ''), isNull);
+    expect(Product.fromMap(item.toMap()).barcode, '8991234567890');
+    // Data lama tanpa kolom barcode tetap terbaca.
+    expect(Product.fromMap(product.toMap()..remove('barcode')).barcode, '');
+  });
+
   test('format Rupiah', () {
     expect(rupiah(0), 'Rp0');
     expect(rupiah(1500000), 'Rp1.500.000');

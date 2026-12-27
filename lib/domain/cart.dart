@@ -1,5 +1,15 @@
 import 'models.dart';
 
+/// Barang dengan barcode yang sama persis, atau null.
+Product? findByBarcode(Iterable<Product> products, String code) {
+  final wanted = code.trim();
+  if (wanted.isEmpty) return null;
+  for (final product in products) {
+    if (product.barcode == wanted) return product;
+  }
+  return null;
+}
+
 class CartLine {
   CartLine(this.product, this.qty);
 
