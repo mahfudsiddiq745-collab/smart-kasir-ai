@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../app/controller.dart';
 import '../core/theme.dart';
 import 'cashier_page.dart';
+import 'categories_page.dart';
 import 'dashboard_page.dart';
 import 'menu.dart';
 import 'other_pages.dart';
 import 'products_page.dart';
+import 'stock_page.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.controller});
@@ -28,6 +30,8 @@ class _AppShellState extends State<AppShell> {
       AppMenu.dashboard => DashboardPage(controller: c),
       AppMenu.kasir => CashierPage(controller: c),
       AppMenu.barang => ProductsPage(controller: c),
+      AppMenu.kategori => CategoriesPage(controller: c),
+      AppMenu.stok => StockPage(controller: c),
       AppMenu.ai => AiPage(controller: c),
       AppMenu.pengaturan => SettingsPage(controller: c),
       _ => PlaceholderPage(menu: _selected),

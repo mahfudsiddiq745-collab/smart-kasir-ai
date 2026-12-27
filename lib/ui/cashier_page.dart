@@ -7,6 +7,7 @@ import '../domain/cart.dart';
 import '../domain/contracts.dart';
 import '../domain/models.dart';
 import '../domain/printing.dart';
+import 'beep.dart';
 import 'scanner_page.dart';
 
 class CashierPage extends StatefulWidget {
@@ -35,9 +36,13 @@ class _CashierPageState extends State<CashierPage> {
   /// Menambah barang dari barcode dan mengembalikan pesan hasilnya.
   String _addByCode(String code) {
     final product = findByBarcode(c.products, code);
-    if (product == null) return 'Barcode $code belum terdaftar.';
+    if (product == null) {
+      beep(success: false);
+      return 'Barcode $code belum terdaftar.';
+    }
     var ok = true;
     c.changeCart((cart) => ok = cart.add(product));
+    beep(success: ok);
     return ok
         ? '${product.name} masuk keranjang (${c.cart.count} item).'
         : 'Stok ${product.name} tidak cukup.';
@@ -50,6 +55,7 @@ class _CashierPageState extends State<CashierPage> {
       _search.clear();
       setState(() => _query = '');
     } else if (RegExp(r'^\d{6,}$').hasMatch(text.trim())) {
+      beep(success: false);
       _message('Barcode ${text.trim()} belum terdaftar.');
       _search.clear();
       setState(() => _query = '');

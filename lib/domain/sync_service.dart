@@ -26,11 +26,13 @@ class SyncService {
     try {
       for (final item in await local.outbox()) {
         final isProduct = item.type == OutboxType.product;
+        // Perubahan stok menunggu barangnya berhasil tersimpan di server.
+        final waitsForProduct = isProduct || item.type == OutboxType.stock;
         if (item.status != SyncStatus.pending) {
           if (isProduct) blocked.add(item.entityId);
           continue;
         }
-        if (isProduct && blocked.contains(item.entityId)) continue;
+        if (waitsForProduct && blocked.contains(item.entityId)) continue;
         try {
           final result = await remote.push(item);
           if (result == PushResult.conflict) {
@@ -48,6 +50,7 @@ class SyncService {
         }
       }
       await local.mergeServerProducts(await remote.fetchProducts());
+      await local.mergeServerCategories(await remote.fetchCategories());
     } on NetworkException {
       return SyncReport(sent: sent, online: false);
     }

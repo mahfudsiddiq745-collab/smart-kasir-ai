@@ -35,6 +35,7 @@ class Product {
     this.tracksStock = true,
     this.version = 0,
     this.barcode = '',
+    this.deleted = false,
   });
 
   final String id;
@@ -54,6 +55,9 @@ class Product {
   /// Kosong jika barang tidak punya barcode.
   final String barcode;
 
+  /// Barang yang dihapus disembunyikan; riwayat penjualan tetap ada.
+  final bool deleted;
+
   bool get isLowStock => tracksStock && stock <= minStock;
 
   Product copyWith({
@@ -66,6 +70,7 @@ class Product {
     bool? tracksStock,
     int? version,
     String? barcode,
+    bool? deleted,
   }) =>
       Product(
         id: id,
@@ -78,6 +83,7 @@ class Product {
         tracksStock: tracksStock ?? this.tracksStock,
         version: version ?? this.version,
         barcode: barcode ?? this.barcode,
+        deleted: deleted ?? this.deleted,
       );
 
   Map<String, Object?> toMap() => {
@@ -91,6 +97,7 @@ class Product {
         'tracks_stock': tracksStock,
         'version': version,
         'barcode': barcode,
+        'deleted': deleted,
       };
 
   factory Product.fromMap(Map<String, Object?> m) => Product(
@@ -104,6 +111,7 @@ class Product {
         tracksStock: m['tracks_stock'] as bool,
         version: (m['version'] as num).toInt(),
         barcode: (m['barcode'] as String?) ?? '',
+        deleted: (m['deleted'] as bool?) ?? false,
       );
 }
 
@@ -197,7 +205,7 @@ class Sale {
       );
 }
 
-enum OutboxType { sale, product }
+enum OutboxType { sale, product, stock, category }
 
 /// Satu perubahan yang menunggu dikirim ke server.
 class OutboxItem {

@@ -22,6 +22,9 @@ class FakeGateway implements RemoteGateway {
   }
 
   @override
+  Future<List<String>> fetchCategories() async => [];
+
+  @override
   Future<List<Product>> fetchProducts() async {
     if (offline) throw NetworkException();
     return server;
@@ -102,6 +105,28 @@ void main() {
     await store.saveSale(sale());
     await store.mergeServerProducts([product.copyWith(stock: 20)]);
     expect((await store.products()).single.stock, 18);
+  });
+
+  test('barang dihapus hilang dari daftar dan tidak bisa dijual', () async {
+    await store.saveProduct(product.copyWith(deleted: true));
+    expect(await store.products(), isEmpty);
+    await expectLater(store.saveSale(sale()), throwsA(isA<StockException>()));
+  });
+
+  test('tambah stok diantre dan tetap dihitung saat data server masuk',
+      () async {
+    await store.adjustStock('p1', 5);
+    expect((await store.products()).single.stock, 15);
+    expect((await store.outbox()).single.type, OutboxType.stock);
+    await store.mergeServerProducts([product.copyWith(stock: 20)]);
+    expect((await store.products()).single.stock, 25);
+  });
+
+  test('kategori yang belum terkirim tidak hilang', () async {
+    await store.setCategory('Alat Tulis', deleted: false);
+    await store.mergeServerCategories(['Minuman']);
+    expect(await store.categories(),
+        containsAll(<String>['Alat Tulis', 'Minuman']));
   });
 
   test('ubah barang menaikkan versi tanpa menimpa stok', () async {

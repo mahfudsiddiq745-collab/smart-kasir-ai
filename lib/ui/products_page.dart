@@ -28,9 +28,33 @@ class _ProductsPageState extends State<ProductsPage> {
         others: widget.controller.products
             .where((p) => p.id != product?.id)
             .toList(),
+        categories: widget.controller.categories,
       ),
     );
     if (result != null) await widget.controller.saveProduct(result);
+  }
+
+  Future<void> _delete(Product product) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Hapus ${product.name}?'),
+        content: const Text('Riwayat penjualan tetap tersimpan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true) {
+      await widget.controller.saveProduct(product.copyWith(deleted: true));
+    }
   }
 
   @override
@@ -72,7 +96,18 @@ class _ProductsPageState extends State<ProductsPage> {
                     title: Text(p.name),
                     subtitle: Text('${p.category} • '
                         '${p.tracksStock ? 'Stok ${p.stock}' : 'Jasa'}'),
-                    trailing: Text(rupiah(p.price)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(rupiah(p.price)),
+                        if (owner)
+                          IconButton(
+                            tooltip: 'Hapus barang',
+                            icon: const Icon(Icons.delete_outline),
+                            onPressed: () => _delete(p),
+                          ),
+                      ],
+                    ),
                     onTap: owner ? () => _edit(p) : null,
                   ),
                 );
@@ -86,7 +121,13 @@ class _ProductsPageState extends State<ProductsPage> {
 }
 
 class _ProductDialog extends StatefulWidget {
-  const _ProductDialog({this.product, required this.others});
+  const _ProductDialog({
+    this.product,
+    required this.others,
+    required this.categories,
+  });
+
+  final List<String> categories;
 
   final Product? product;
   final List<Product> others;
@@ -191,6 +232,20 @@ class _ProductDialogState extends State<_ProductDialog> {
                   ),
                 ),
                 _field(_category, 'Kategori'),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final name in widget.categories)
+                        ActionChip(
+                          label: Text(name),
+                          onPressed: () => _category.text = name,
+                        ),
+                    ],
+                  ),
+                ),
                 _field(_price, 'Harga jual', number: true),
                 _field(_cost, 'Harga modal', number: true),
                 SwitchListTile(

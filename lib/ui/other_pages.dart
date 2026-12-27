@@ -112,9 +112,12 @@ class SettingsPage extends StatelessWidget {
         for (final item in controller.outbox)
           Card(
             child: ListTile(
-              title: Text(item.type == OutboxType.sale
-                  ? 'Penjualan ${item.entityId.substring(0, 8)}'
-                  : 'Barang ${item.payload['name']}'),
+              title: Text(switch (item.type) {
+                OutboxType.sale => 'Penjualan ${item.entityId.substring(0, 8)}',
+                OutboxType.product => 'Barang ${item.payload['name']}',
+                OutboxType.stock => 'Stok ${item.payload['name']}',
+                OutboxType.category => 'Kategori ${item.entityId}',
+              }),
               subtitle: Text([
                 syncLabel(item.status),
                 if (item.error != null) item.error!,

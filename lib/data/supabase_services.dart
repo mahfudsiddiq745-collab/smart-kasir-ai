@@ -97,8 +97,12 @@ class SupabaseGateway implements RemoteGateway {
 
   @override
   Future<PushResult> push(OutboxItem item) async {
-    final function =
-        item.type == OutboxType.sale ? 'record_sale' : 'upsert_product';
+    final function = switch (item.type) {
+      OutboxType.sale => 'record_sale',
+      OutboxType.product => 'upsert_product',
+      OutboxType.stock => 'adjust_stock',
+      OutboxType.category => 'set_category',
+    };
     try {
       final result = await client.rpc(function,
           params: {'payload': item.payload}).timeout(_timeout);
@@ -114,6 +118,20 @@ class SupabaseGateway implements RemoteGateway {
       throw NetworkException();
     } on NetworkException {
       rethrow;
+    } catch (_) {
+      throw NetworkException();
+    }
+  }
+
+  @override
+  Future<List<String>> fetchCategories() async {
+    try {
+      final rows = await client
+          .from('categories')
+          .select('name')
+          .eq('deleted', false)
+          .timeout(_timeout);
+      return [for (final row in rows) row['name'] as String];
     } catch (_) {
       throw NetworkException();
     }

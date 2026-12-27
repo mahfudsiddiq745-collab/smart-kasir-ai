@@ -30,6 +30,8 @@ class AppController extends ChangeNotifier {
 
   AppUser? user;
   List<Product> products = [];
+  List<String> categories = [];
+  static const otherCategory = 'Lainnya';
   List<Sale> sales = [];
   List<OutboxItem> outbox = [];
   final cart = Cart();
@@ -49,6 +51,11 @@ class AppController extends ChangeNotifier {
     products = await store.products();
     sales = await store.sales();
     outbox = await store.outbox();
+    categories = {
+      ...await store.categories(),
+      for (final p in products) p.category,
+    }.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     notifyListeners();
   }
 
@@ -102,6 +109,37 @@ class AppController extends ChangeNotifier {
 
   Future<void> saveProduct(Product product) async {
     await store.saveProduct(product);
+    if (product.deleted) cart.setQty(product, 0);
+    await reload();
+    unawaited(sync());
+  }
+
+  Future<void> adjustStock(String productId, int delta) async {
+    await store.adjustStock(productId, delta);
+    await reload();
+    unawaited(sync());
+  }
+
+  Future<void> addCategory(String name) async {
+    await store.setCategory(name, deleted: false);
+    await reload();
+    unawaited(sync());
+  }
+
+  Future<void> renameCategory(String from, String to) async {
+    if (from == to) return;
+    await store.setCategory(to, deleted: false);
+    await _removeAndMove(from, to);
+  }
+
+  Future<void> removeCategory(String name) =>
+      _removeAndMove(name, otherCategory);
+
+  Future<void> _removeAndMove(String from, String to) async {
+    for (final product in products.where((p) => p.category == from).toList()) {
+      await store.saveProduct(product.copyWith(category: to));
+    }
+    await store.setCategory(from, deleted: true);
     await reload();
     unawaited(sync());
   }

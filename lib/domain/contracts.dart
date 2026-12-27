@@ -21,6 +21,13 @@ abstract class LocalStore {
   /// Menyimpan penjualan, mengurangi stok, dan mengantre, secara atomik.
   Future<void> saveSale(Sale sale);
 
+  /// Mencatat barang masuk/keluar sebagai selisih, lalu mengantre.
+  Future<void> adjustStock(String productId, int delta);
+
+  Future<List<String>> categories();
+  Future<void> setCategory(String name, {required bool deleted});
+  Future<void> mergeServerCategories(List<String> names);
+
   /// Antrean yang belum dikonfirmasi server, urut dari yang terlama.
   Future<List<OutboxItem>> outbox();
   Future<void> updateOutbox(OutboxItem item);
@@ -55,6 +62,7 @@ abstract class RemoteGateway {
   bool get isEnabled;
   Future<PushResult> push(OutboxItem item);
   Future<List<Product>> fetchProducts();
+  Future<List<String>> fetchCategories();
 }
 
 class AuthException implements Exception {
