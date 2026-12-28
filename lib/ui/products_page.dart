@@ -156,6 +156,45 @@ class _ProductDialogState extends State<_ProductDialog> {
     super.dispose();
   }
 
+  Widget _marginInfo() {
+    // Ikut berubah setiap harga jual atau modal diketik.
+    return ListenableBuilder(
+      listenable: Listenable.merge([_price, _cost]),
+      builder: (context, _) {
+        if (_price.text.isEmpty || _cost.text.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final m = hitungMargin(
+            parseRupiah(_price.text), parseRupiah(_cost.text));
+        final loss = m.profit < 0;
+        return Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: loss ? Colors.red.shade50 : Colors.blue.shade50,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${loss ? 'Rugi' : 'Untung'} ${rupiah(m.profit.abs())} per satuan',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: loss ? Colors.red : null,
+                ),
+              ),
+              if (m.ofCost != null) Text('${persen(m.ofCost!)} dari modal'),
+              if (m.ofPrice != null)
+                Text('${persen(m.ofPrice!)} dari harga jual'),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _field(TextEditingController controller, String label,
       {bool number = false}) {
     return Padding(
@@ -248,6 +287,7 @@ class _ProductDialogState extends State<_ProductDialog> {
                 ),
                 _field(_price, 'Harga jual', number: true),
                 _field(_cost, 'Harga modal', number: true),
+                _marginInfo(),
                 SwitchListTile(
                   title: const Text('Hitung stok'),
                   subtitle: const Text('Matikan untuk jasa'),

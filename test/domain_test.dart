@@ -19,6 +19,16 @@ void main() {
     expect(Product.fromMap(product.toMap()..remove('barcode')).barcode, '');
   });
 
+  test('persentase margin', () {
+    final m = hitungMargin(3000, 2000);
+    expect(m.profit, 1000);
+    expect(persen(m.ofCost!), '50%');
+    expect(persen(m.ofPrice!), '33,3%');
+    expect(hitungMargin(1500, 2000).profit, -500);
+    expect(hitungMargin(1000, 0).ofCost, isNull);
+    expect(hitungMargin(0, 500).ofPrice, isNull);
+  });
+
   test('format Rupiah', () {
     expect(rupiah(0), 'Rp0');
     expect(rupiah(1500000), 'Rp1.500.000');
