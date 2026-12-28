@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
 import '../app/controller.dart';
@@ -19,6 +20,62 @@ class ProductsPage extends StatefulWidget {
 
 class _ProductsPageState extends State<ProductsPage> {
   String _query = '';
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  final _scroll = ScrollController();
+
+  /// Barang yang dipilih lewat keyboard; -1 berarti belum ada.
+  int _selected = -1;
+
+  static const _rowHeight = 80.0;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _searchFocus.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  List<Product> get _list => widget.controller.products
+      .where((p) => '${p.name} ${p.category} ${p.barcode}'
+          .toLowerCase()
+          .contains(_query.toLowerCase()))
+      .toList();
+
+  void _onQuery(String value) {
+    setState(() {
+      _query = value;
+      _selected = value.isEmpty ? -1 : 0;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _move(int step) {
+    final count = _list.length;
+    if (count == 0) return;
+    setState(() {
+      _selected =
+          _selected < 0 ? 0 : (_selected + step).clamp(0, count - 1);
+    });
+    if (!_scroll.hasClients) return;
+    // Gulir agar baris yang dipilih terlihat.
+    final top = _selected * _rowHeight;
+    final position = _scroll.position;
+    if (top < position.pixels) {
+      _scroll.jumpTo(top);
+    } else if (top + _rowHeight > position.pixels + position.viewportDimension) {
+      _scroll.jumpTo((top + _rowHeight - position.viewportDimension)
+          .clamp(0.0, position.maxScrollExtent));
+    }
+  }
+
+  /// Enter: ubah barang yang dipilih.
+  void _editSelected() {
+    final list = _list;
+    if (!widget.controller.user!.isOwner) return;
+    if (_selected >= 0 && _selected < list.length) _edit(list[_selected]);
+  }
 
   Future<void> _edit(Product? product) async {
     final result = await showDialog<Product>(
@@ -32,6 +89,7 @@ class _ProductsPageState extends State<ProductsPage> {
       ),
     );
     if (result != null) await widget.controller.saveProduct(result);
+    if (mounted) _searchFocus.requestFocus();
   }
 
   Future<void> _delete(Product product) async {
@@ -60,11 +118,9 @@ class _ProductsPageState extends State<ProductsPage> {
   @override
   Widget build(BuildContext context) {
     final owner = widget.controller.user!.isOwner;
-    final list = widget.controller.products
-        .where((p) => '${p.name} ${p.category} ${p.barcode}'
-            .toLowerCase()
-            .contains(_query.toLowerCase()))
-        .toList();
+    final list = _list;
+    // Daftar bisa mengecil, misalnya setelah barang dihapus.
+    if (_selected >= list.length) _selected = list.length - 1;
     return Scaffold(
       floatingActionButton: owner
           ? FloatingActionButton.extended(
@@ -77,25 +133,59 @@ class _ProductsPageState extends State<ProductsPage> {
         children: [
           Padding(
             padding: const EdgeInsets.all(12),
-            child: TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Cari nama atau kategori...',
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                    _move(1),
+                const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                    _move(-1),
+                const SingleActivator(LogicalKeyboardKey.escape): () {
+                  _search.clear();
+                  _onQuery('');
+                },
+              },
+              child: TextField(
+                controller: _search,
+                focusNode: _searchFocus,
+                autofocus: MediaQuery.sizeOf(context).width >= 900,
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Cari nama atau kategori...',
+                ),
+                onChanged: _onQuery,
+                onEditingComplete: () {},
+                onSubmitted: (_) {
+                  _searchFocus.requestFocus();
+                  _editSelected();
+                },
               ),
-              onChanged: (v) => setState(() => _query = v),
             ),
           ),
           Expanded(
             child: ListView.builder(
+              controller: _scroll,
+              itemExtent: _rowHeight,
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 88),
               itemCount: list.length,
               itemBuilder: (_, i) {
                 final p = list[i];
                 return Card(
+                  color: i == _selected ? const Color(0xFFDCEEFF) : null,
+                  shape: i == _selected
+                      ? RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: const BorderSide(
+                              color: Color(0xFF1D6FD8), width: 2),
+                        )
+                      : null,
                   child: ListTile(
-                    title: Text(p.name),
-                    subtitle: Text('${p.category} • '
-                        '${p.tracksStock ? 'Stok ${p.stock}' : 'Jasa'}'),
+                    title: Text(p.name,
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(
+                        '${p.category} • '
+                        '${p.tracksStock ? 'Stok ${p.stock}' : 'Jasa'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

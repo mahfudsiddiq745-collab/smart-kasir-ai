@@ -102,6 +102,8 @@ Folder `android/` dibuat otomatis oleh `tool/setup_platforms.py`.
 
 Di kotak pencarian: **tombol arah** memilih barang, **Enter** menambahkannya (tekan lagi untuk menambah jumlah), **Esc** menghapus pencarian.
 
+Di **Data Barang**: **↑ ↓** memilih, **Enter** mengubah barang (khusus pemilik), **Esc** menghapus pencarian.
+
 ## Sinkronisasi
 
 - Setiap transaksi punya UUID; server menolak penggandaan.
