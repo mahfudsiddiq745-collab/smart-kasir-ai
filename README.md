@@ -100,6 +100,8 @@ Folder `android/` dibuat otomatis oleh `tool/setup_platforms.py`.
 
 **F8** membuka pembayaran, F8 lagi menyimpan (setelah uang diterima cukup), dan F8 sekali lagi memulai transaksi baru.
 
+Di kotak pencarian: **tombol arah** memilih barang, **Enter** menambahkannya (tekan lagi untuk menambah jumlah), **Esc** menghapus pencarian.
+
 ## Sinkronisasi
 
 - Setiap transaksi punya UUID; server menolak penggandaan.

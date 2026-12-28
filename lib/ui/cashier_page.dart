@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app/controller.dart';
 import '../core/env.dart';
@@ -25,6 +26,16 @@ class _CashierPageState extends State<CashierPage> {
   String _query = '';
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
+  final _scroll = ScrollController();
+
+  /// Barang yang dipilih lewat keyboard; -1 berarti belum ada.
+  int _selected = -1;
+  int _columns = 1;
+
+  static const _cardExtent = 220.0;
+  static const _cardHeight = 136.0;
+  static const _gap = 8.0;
+  static const _padding = 12.0;
 
   AppController get c => widget.controller;
 
@@ -32,7 +43,55 @@ class _CashierPageState extends State<CashierPage> {
   void dispose() {
     _search.dispose();
     _searchFocus.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  List<Product> get _found => c.products
+      .where((p) => '${p.name} ${p.barcode}'
+          .toLowerCase()
+          .contains(_query.toLowerCase()))
+      .toList();
+
+  void _onQuery(String value) {
+    setState(() {
+      _query = value;
+      _selected = value.isEmpty ? -1 : 0;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  void _clearSearch() {
+    _search.clear();
+    _onQuery('');
+  }
+
+  /// Tombol arah: [step] 1 = kanan/kiri, jumlah kolom = bawah/atas.
+  void _move(int step) {
+    final count = _found.length;
+    if (count == 0) return;
+    setState(() {
+      if (_selected < 0) {
+        _selected = 0;
+      } else if (_selected + step >= 0 && _selected + step < count) {
+        _selected += step;
+      }
+    });
+    _showSelected();
+  }
+
+  /// Menggulir daftar agar barang yang dipilih terlihat.
+  void _showSelected() {
+    if (!_scroll.hasClients) return;
+    final top = (_selected ~/ _columns) * (_cardHeight + _gap);
+    final bottom = top + _cardHeight + _padding * 2;
+    final position = _scroll.position;
+    if (top < position.pixels) {
+      _scroll.jumpTo(top);
+    } else if (bottom > position.pixels + position.viewportDimension) {
+      _scroll.jumpTo((bottom - position.viewportDimension)
+          .clamp(0.0, position.maxScrollExtent));
+    }
   }
 
   /// Menambah barang dari barcode dan mengembalikan pesan hasilnya.
@@ -54,13 +113,19 @@ class _CashierPageState extends State<CashierPage> {
   void _submitSearch(String text) {
     if (findByBarcode(c.products, text) != null) {
       _message(_addByCode(text));
-      _search.clear();
-      setState(() => _query = '');
+      _clearSearch();
     } else if (RegExp(r'^\d{6,}$').hasMatch(text.trim())) {
       beep(success: false);
       _message('Barcode ${text.trim()} belum terdaftar.');
-      _search.clear();
-      setState(() => _query = '');
+      _clearSearch();
+    } else {
+      final found = _found;
+      if (_selected >= 0 && _selected < found.length) {
+        _add(found[_selected]);
+        // Teks ditandai: Enter menambah lagi, mengetik mencari yang baru.
+        _search.selection =
+            TextSelection(baseOffset: 0, extentOffset: _search.text.length);
+      }
     }
     _searchFocus.requestFocus();
   }
@@ -88,6 +153,9 @@ class _CashierPageState extends State<CashierPage> {
       context: context,
       builder: (_) => _ReceiptDialog(sale: sale, printer: c.printer),
     );
+    if (!mounted) return;
+    _clearSearch();
+    _searchFocus.requestFocus();
   }
 
   void _payByKey() {
@@ -203,17 +271,27 @@ class _CashierPageState extends State<CashierPage> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    final found = c.products
-        .where((p) => '${p.name} ${p.barcode}'
-            .toLowerCase()
-            .contains(_query.toLowerCase()))
-        .toList();
+    final found = _found;
+    // Daftar bisa mengecil, misalnya setelah sinkronisasi.
+    if (_selected >= found.length) _selected = found.length - 1;
 
     final catalog = Column(
       children: [
         Padding(
           padding: const EdgeInsets.all(12),
-          child: TextField(
+          child: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+                  _move(1),
+              const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+                  _move(-1),
+              const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                  _move(_columns),
+              const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                  _move(-_columns),
+              const SingleActivator(LogicalKeyboardKey.escape): _clearSearch,
+            },
+            child: TextField(
             controller: _search,
             focusNode: _searchFocus,
             autofocus: wide,
@@ -226,30 +304,49 @@ class _CashierPageState extends State<CashierPage> {
                 onPressed: _openScanner,
               ),
             ),
-            onChanged: (v) => setState(() => _query = v),
+            onChanged: _onQuery,
             onEditingComplete: () {},
             onSubmitted: _submitSearch,
+            ),
           ),
         ),
         Expanded(
           child: found.isEmpty
               ? const Center(child: Text('Barang tidak ditemukan'))
-              : GridView.builder(
-                  padding: const EdgeInsets.all(12),
-                  gridDelegate:
-                      const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 220,
-                    mainAxisExtent: 136,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
+              : LayoutBuilder(builder: (context, box) {
+                  _columns = ((box.maxWidth - _padding * 2) /
+                          (_cardExtent + _gap))
+                      .ceil()
+                      .clamp(1, 100);
+                  return GridView.builder(
+                  controller: _scroll,
+                  padding: const EdgeInsets.all(_padding),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: _columns,
+                    mainAxisExtent: _cardHeight,
+                    mainAxisSpacing: _gap,
+                    crossAxisSpacing: _gap,
                   ),
                   itemCount: found.length,
                   itemBuilder: (_, i) {
                     final p = found[i];
                     return Card(
                       clipBehavior: Clip.antiAlias,
+                      color: i == _selected ? const Color(0xFFDCEEFF) : null,
+                      shape: i == _selected
+                          ? RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: const BorderSide(
+                                  color: Color(0xFF1D6FD8), width: 3),
+                            )
+                          : null,
                       child: InkWell(
-                        onTap: () => _add(p),
+                        // Fokus tetap di pencarian agar keyboard terus bekerja.
+                        canRequestFocus: false,
+                        onTap: () {
+                          _add(p);
+                          if (wide) _searchFocus.requestFocus();
+                        },
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Column(
@@ -270,7 +367,8 @@ class _CashierPageState extends State<CashierPage> {
                       ),
                     );
                   },
-                ),
+                );
+                }),
         ),
       ],
     );
