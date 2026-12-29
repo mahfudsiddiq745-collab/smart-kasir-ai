@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/controller.dart';
-import '../core/env.dart';
 import '../core/format.dart';
 import '../domain/cart.dart';
 import '../domain/contracts.dart';
@@ -11,6 +10,7 @@ import '../domain/printing.dart';
 import '../domain/records.dart';
 import 'beep.dart';
 import 'f8_shortcut.dart';
+import 'receipt_dialog.dart';
 import 'scanner_page.dart';
 
 class CashierPage extends StatefulWidget {
@@ -151,7 +151,12 @@ class _CashierPageState extends State<CashierPage> {
     if (sale == null || !mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (_) => _ReceiptDialog(sale: sale, printer: c.printer),
+      builder: (_) => ReceiptDialog(
+        controller: c,
+        sale: sale,
+        title: 'Transaksi tersimpan di perangkat',
+        closeLabel: 'Transaksi baru (F8)',
+      ),
     );
     if (!mounted) return;
     _clearSearch();
@@ -512,60 +517,6 @@ class _PaymentDialogState extends State<_PaymentDialog> {
       onPressed: () {
         if (change >= 0) _save();
       },
-      child: dialog,
-    );
-  }
-}
-
-class _ReceiptDialog extends StatefulWidget {
-  const _ReceiptDialog({required this.sale, required this.printer});
-
-  final Sale sale;
-  final PrinterService printer;
-
-  @override
-  State<_ReceiptDialog> createState() => _ReceiptDialogState();
-}
-
-class _ReceiptDialogState extends State<_ReceiptDialog> {
-  PaperSize _size = PaperSize.mm58;
-
-  @override
-  Widget build(BuildContext context) {
-    final lines = buildReceipt(widget.sale, Env.storeName, _size);
-    final dialog = AlertDialog(
-      title: const Text('Transaksi tersimpan di perangkat'),
-      content: SingleChildScrollView(
-        child: Column(
-          children: [
-            SegmentedButton<PaperSize>(
-              segments: const [
-                ButtonSegment(value: PaperSize.mm58, label: Text('58 mm')),
-                ButtonSegment(value: PaperSize.mm80, label: Text('80 mm')),
-              ],
-              selected: {_size},
-              onSelectionChanged: (s) => setState(() => _size = s.first),
-            ),
-            const SizedBox(height: 12),
-            FittedBox(
-              child: Text(lines.join('\n'),
-                  style: const TextStyle(fontFamily: 'monospace')),
-            ),
-            const SizedBox(height: 12),
-            Text(widget.printer.description,
-                style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Transaksi baru (F8)'),
-        ),
-      ],
-    );
-    return F8Shortcut(
-      onPressed: () => Navigator.pop(context),
       child: dialog,
     );
   }

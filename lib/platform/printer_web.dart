@@ -1,17 +1,22 @@
 import '../domain/printing.dart';
+import 'receipt_pdf.dart';
 
-/// Web: tempat pencetakan lewat dialog cetak browser (tahap berikutnya).
+/// Web: cetak lewat dialog browser ke printer yang terpasang di komputer.
 class _WebPrinter implements PrinterService {
   @override
-  bool get canPrint => false;
-
-  @override
   String get description =>
-      'Web: cetak struk lewat browser belum diaktifkan.';
+      'Cetak lewat dialog browser (printer USB/jaringan di komputer).';
 
   @override
-  Future<void> printLines(List<String> lines) =>
-      throw UnsupportedError(description);
+  bool get supportsBluetooth => false;
+
+  @override
+  Future<List<PrinterDevice>> devices() async => const [];
+
+  @override
+  Future<void> printLines(List<String> lines, PaperSize size,
+          {String? bluetoothAddress}) =>
+      printWithDialog(lines, size);
 }
 
 PrinterService createPrinter() => _WebPrinter();

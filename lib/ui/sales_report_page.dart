@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../app/controller.dart';
-import '../core/env.dart';
 import '../core/format.dart';
 import '../domain/models.dart';
-import '../domain/printing.dart';
 import '../domain/records.dart';
+import 'receipt_dialog.dart';
 
 class SalesReportPage extends StatefulWidget {
   const SalesReportPage({super.key, required this.controller});
@@ -54,21 +53,11 @@ class _SalesReportPageState extends State<SalesReportPage> {
   void _detail(Sale sale) {
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        content: SingleChildScrollView(
-          child: FittedBox(
-            child: Text(
-              buildReceipt(sale, Env.storeName, PaperSize.mm58).join('\n'),
-              style: const TextStyle(fontFamily: 'monospace'),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Tutup'),
-          ),
-        ],
+      builder: (_) => ReceiptDialog(
+        controller: widget.controller,
+        sale: sale,
+        title: 'Struk',
+        closeLabel: 'Tutup',
       ),
     );
   }

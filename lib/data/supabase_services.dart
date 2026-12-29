@@ -106,6 +106,7 @@ class SupabaseGateway implements RemoteGateway {
       OutboxType.purchase => 'record_purchase',
       OutboxType.contact => 'set_contact',
       OutboxType.expense => 'set_expense',
+      OutboxType.setting => 'set_store_name',
     };
     try {
       final result = await client.rpc(function,
@@ -156,6 +157,20 @@ class SupabaseGateway implements RemoteGateway {
     final rows = await _all((from, to) =>
         client.from('expenses').select().order('id').range(from, to));
     return rows.map(Expense.fromMap).toList();
+  }
+
+  @override
+  Future<String?> fetchStoreName() async {
+    try {
+      final row = await client
+          .from('store_settings')
+          .select('name')
+          .maybeSingle()
+          .timeout(_timeout);
+      return row?['name'] as String?;
+    } catch (_) {
+      throw NetworkException();
+    }
   }
 
   @override

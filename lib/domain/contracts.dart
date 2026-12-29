@@ -33,6 +33,10 @@ abstract class LocalStore {
   Future<void> saveContact(Contact contact);
   Future<void> mergeServerContacts(List<Contact> contacts);
 
+  /// Menyimpan nama toko dan mengantre.
+  Future<void> saveStoreName(String name);
+  Future<void> mergeServerStoreName(String? name);
+
   Future<List<Expense>> expenses();
   Future<void> saveExpense(Expense expense);
   Future<void> mergeServerExpenses(List<Expense> expenses);
@@ -81,6 +85,7 @@ abstract class RemoteGateway {
   Future<List<Sale>> fetchSales(DateTime from, DateTime to);
   Future<List<Purchase>> fetchPurchases();
   Future<List<Expense>> fetchExpenses();
+  Future<String?> fetchStoreName();
 }
 
 class AuthException implements Exception {

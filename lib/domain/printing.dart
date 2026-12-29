@@ -9,12 +9,30 @@ enum PaperSize {
   final int columns;
 }
 
-/// Kontrak printer. Implementasi Android dan Web dibuat terpisah.
+class PrinterDevice {
+  const PrinterDevice(this.name, this.address);
+  final String name;
+  final String address;
+}
+
+class PrinterException implements Exception {
+  PrinterException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Kontrak printer. Implementasi Android dan Web terpisah.
 abstract class PrinterService {
-  /// false selama driver perangkat belum dibuat.
-  bool get canPrint;
   String get description;
-  Future<void> printLines(List<String> lines);
+  bool get supportsBluetooth;
+
+  /// Printer Bluetooth yang sudah dipasangkan (Android).
+  Future<List<PrinterDevice>> devices();
+
+  /// Tanpa [bluetoothAddress], memakai dialog cetak sistem/browser.
+  Future<void> printLines(List<String> lines, PaperSize size,
+      {String? bluetoothAddress});
 }
 
 List<String> buildReceipt(Sale sale, String storeName, PaperSize size) {

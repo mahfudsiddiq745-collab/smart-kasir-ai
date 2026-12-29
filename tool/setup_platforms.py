@@ -33,6 +33,17 @@ def main() -> None:
             '<uses-permission android:name="android.permission.CAMERA"/>\n'
             '    <uses-feature android:name="android.hardware.camera" '
             'android:required="false"/>\n    <application', 1)
+    if "android.permission.BLUETOOTH_CONNECT" not in text:
+        # Izin untuk printer thermal Bluetooth.
+        text = text.replace(
+            "<application",
+            '<uses-permission android:name="android.permission.BLUETOOTH" '
+            'android:maxSdkVersion="30"/>\n'
+            '    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" '
+            'android:maxSdkVersion="30"/>\n'
+            '    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>\n'
+            '    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" '
+            'android:usesPermissionFlags="neverForLocation"/>\n    <application', 1)
     text = text.replace('android:label="smart_kasir_ai"',
                         'android:label="Smart Kasir AI"')
     MANIFEST.write_text(text, encoding="utf-8")

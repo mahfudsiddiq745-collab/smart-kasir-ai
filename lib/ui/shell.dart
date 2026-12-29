@@ -14,6 +14,7 @@ import 'products_page.dart';
 import 'profit_report_page.dart';
 import 'purchases_page.dart';
 import 'sales_report_page.dart';
+import 'settings_page.dart';
 import 'stock_page.dart';
 import 'users_page.dart';
 

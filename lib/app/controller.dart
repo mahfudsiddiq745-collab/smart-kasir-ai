@@ -3,12 +3,17 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/env.dart';
 import '../domain/cart.dart';
 import '../domain/contracts.dart';
+import '../domain/export.dart';
 import '../domain/models.dart';
 import '../domain/printing.dart';
 import '../domain/records.dart';
 import '../domain/sync_service.dart';
+import '../domain/xlsx.dart';
+import '../platform/save_file_io.dart'
+    if (dart.library.js_interop) '../platform/save_file_web.dart';
 
 /// Penghubung antara tampilan dan logika bisnis.
 class AppController extends ChangeNotifier {
@@ -36,6 +41,12 @@ class AppController extends ChangeNotifier {
   List<String> categories = [];
   List<Contact> contacts = [];
   List<Expense> expenses = [];
+  String storeName = Env.storeName;
+
+  // Pengaturan printer disimpan per perangkat.
+  PaperSize paperSize = PaperSize.mm58;
+  String printerName = '';
+  String printerAddress = '';
   static const otherCategory = 'Lainnya';
   List<Sale> sales = [];
   List<OutboxItem> outbox = [];
@@ -58,6 +69,12 @@ class AppController extends ChangeNotifier {
     outbox = await store.outbox();
     contacts = await store.contacts();
     expenses = await store.expenses();
+    storeName =
+        (await store.readMeta('store'))?['name'] as String? ?? Env.storeName;
+    final saved = await store.readMeta('printer');
+    paperSize = saved?['size'] == 'mm80' ? PaperSize.mm80 : PaperSize.mm58;
+    printerName = saved?['name'] as String? ?? '';
+    printerAddress = saved?['address'] as String? ?? '';
     categories = {
       ...await store.categories(),
       for (final p in products) p.category,
@@ -106,6 +123,63 @@ class AppController extends ChangeNotifier {
     await store.saveContact(contact);
     await reload();
     unawaited(sync());
+  }
+
+  Future<void> saveStoreName(String name) async {
+    await store.saveStoreName(name);
+    await reload();
+    unawaited(sync());
+  }
+
+  Future<void> savePrinter({PaperSize? size, PrinterDevice? device}) async {
+    await store.writeMeta('printer', {
+      'size': (size ?? paperSize).name,
+      'name': device?.name ?? printerName,
+      'address': device?.address ?? printerAddress,
+    });
+    await reload();
+  }
+
+  Future<void> printReceipt(Sale sale, PaperSize size) => printer.printLines(
+        buildReceipt(sale, storeName, size),
+        size,
+        bluetoothAddress: printerAddress,
+      );
+
+  Future<void> testPrint() => printer.printLines(
+        [storeName, '-' * paperSize.columns, 'Tes cetak berhasil.'],
+        paperSize,
+        bluetoothAddress: printerAddress,
+      );
+
+  /// Mengembalikan false jika data server tidak bisa diambil.
+  Future<bool> exportExcel() async {
+    final now = DateTime.now();
+    final report = await salesReport(
+        DateTime(2000), DateTime(now.year, now.month, now.day + 1));
+    var complete = report.complete;
+    if (isCloud) {
+      try {
+        await store.mergeServerExpenses(await _sync.remote.fetchExpenses());
+        await reload();
+      } on NetworkException {
+        complete = false;
+      }
+    }
+    final bytes = buildXlsx(buildExportSheets(
+      products: products,
+      sales: report.sales,
+      purchases: await purchaseHistory(),
+      expenses: expenses,
+      contacts: contacts,
+    ));
+    String two(int n) => n.toString().padLeft(2, '0');
+    await saveFile(
+      bytes,
+      'smart-kasir-${now.year}-${two(now.month)}-${two(now.day)}.xlsx',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    return complete || !isCloud;
   }
 
   Future<void> saveExpense(Expense expense) async {

@@ -38,6 +38,9 @@ class FakeGateway implements RemoteGateway {
   Future<List<Expense>> fetchExpenses() async => [];
 
   @override
+  Future<String?> fetchStoreName() async => null;
+
+  @override
   Future<List<Product>> fetchProducts() async {
     if (offline) throw NetworkException();
     return server;
@@ -191,6 +194,15 @@ void main() {
     await store.saveExpense(expense.copyWith(deleted: true));
     expect(await store.expenses(), isEmpty);
     expect((await store.outbox()).length, 2);
+  });
+
+  test('nama toko yang belum terkirim tidak tertimpa server', () async {
+    await store.saveStoreName('Toko Baru');
+    await store.mergeServerStoreName('Toko Lama');
+    expect((await store.readMeta('store'))?['name'], 'Toko Baru');
+    await sync.syncNow();
+    await store.mergeServerStoreName('Toko Server');
+    expect((await store.readMeta('store'))?['name'], 'Toko Server');
   });
 
   test('ubah barang menaikkan versi tanpa menimpa stok', () async {

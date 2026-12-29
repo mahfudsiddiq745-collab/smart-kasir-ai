@@ -35,7 +35,7 @@ Tanpa Supabase, aplikasi berjalan dalam mode demo:
 ## Menghubungkan Supabase
 
 1. Buat proyek di supabase.com.
-2. **SQL Editor**: jalankan `supabase/migrations/0001_init.sql`, lalu `0002_barcode.sql`, `0003_stock_category.sql`, `0004_purchases_contacts.sql`, dan `0005_expenses_users.sql`.
+2. **SQL Editor**: jalankan `supabase/migrations/0001_init.sql`, lalu `0002_barcode.sql`, `0003_stock_category.sql`, `0004_purchases_contacts.sql`, `0005_expenses_users.sql`, dan `0006_store_settings.sql`.
    Lalu pasang Edge Function `supabase/functions/manage-users`.
 3. **Authentication**: matikan pendaftaran publik (*Allow new users to sign up*).
 4. **Authentication > Users > Add user**: buat akun pemilik (email terkonfirmasi), salin UID.
@@ -104,6 +104,12 @@ Di kotak pencarian: **tombol arah** memilih barang, **Enter** menambahkannya (te
 
 Di **Data Barang**: **↑ ↓** memilih, **Enter** mengubah barang (khusus pemilik), **Esc** menghapus pencarian.
 
+## Printer dan Excel
+
+- **Android:** pasangkan printer di Pengaturan Bluetooth HP, lalu **Pengaturan > Printer struk > Pilih** dan **Tes cetak**.
+- **Komputer:** pasang driver printer, tekan **Cetak struk**, pilih printer di dialog browser, skala 100% tanpa header/footer.
+- **Excel:** **Pengaturan > Unduh data ke Excel** (khusus pemilik).
+
 ## Sinkronisasi
 
 - Setiap transaksi punya UUID; server menolak penggandaan.
@@ -123,7 +129,8 @@ Di **Data Barang**: **↑ ↓** memilih, **Enter** mengubah barang (khusus pemil
 
 - APK ditandatangani dengan kunci sementara. APK baru mungkin **tidak bisa menimpa** yang lama,
   dan menghapus aplikasi ikut menghapus transaksi yang belum tersinkron.
-- Printer: format struk 58/80 mm sudah ada, pencetakan belum.
+- Printer USB thermal Android belum didukung langsung (hanya lewat dialog cetak Android).
+- Ekspor Excel adalah laporan, bukan cadangan yang bisa dipulihkan.
 - Laporan di Dashboard hanya dari transaksi di perangkat itu.
 - Penambahan stok, pembelian, hapus barang, dan menu lain belum dibuat.
 - Kasir dapat membaca harga modal langsung dari database.

@@ -290,6 +290,22 @@ class SembastLocalStore implements LocalStore {
       });
 
   @override
+  Future<void> saveStoreName(String name) => db.transaction((txn) async {
+        await _meta.record('store').put(txn, {'name': name});
+        await _enqueue(txn, const Uuid().v4(), OutboxType.setting, 'store',
+            {'name': name});
+      });
+
+  @override
+  Future<void> mergeServerStoreName(String? name) =>
+      db.transaction((txn) async {
+        if (name == null) return;
+        final pending = (await _readOutbox(txn))
+            .any((i) => i.type == OutboxType.setting);
+        if (!pending) await _meta.record('store').put(txn, {'name': name});
+      });
+
+  @override
   Future<List<Expense>> expenses() async {
     final rows = await _expenses.find(db);
     return rows
