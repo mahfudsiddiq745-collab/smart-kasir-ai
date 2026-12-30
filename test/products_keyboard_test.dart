@@ -19,7 +19,10 @@ void main() {
     await tester.runAsync(() async {
       final db = await newDatabaseFactoryMemory().openDatabase('barang.db');
       final store = SembastLocalStore(db);
-      await store.seed(demoProducts);
+      await store.seed([
+        demoProducts.first.copyWith(barcode: '8991234567890'),
+        ...demoProducts.skip(1),
+      ]);
       controller = AppController(
         store: store,
         auth: DemoAuthService(store),
@@ -49,6 +52,33 @@ void main() {
     await enter();
     expect(find.text('Ubah barang'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, controller.products[1].name),
+        findsOneWidget);
+  
+    Future<void> close() async {
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+    }
+
+    await close();
+    final search = find.byType(TextField).first;
+
+    // Scan barcode terdaftar membuka barangnya.
+    await tester.enterText(search, '8991234567890');
+    await enter();
+    expect(find.text('Ubah barang'), findsOneWidget);
+    await close();
+
+    // Barcode baru membuka form tambah dengan barcode terisi.
+    await tester.enterText(search, '1111111111');
+    await enter();
+    expect(find.text('Tambah barang'), findsWidgets);
+    final barcode = find.widgetWithText(TextFormField, '1111111111');
+    expect(barcode, findsOneWidget);
+
+    // Mengganti ke barcode yang sudah ada langsung diberi tahu.
+    await tester.enterText(barcode, '8991234567890');
+    await tester.pump();
+    expect(find.text('Sudah terdaftar: ${demoProducts.first.name}'),
         findsOneWidget);
   });
 }

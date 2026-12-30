@@ -10,6 +10,16 @@ Product? findByBarcode(Iterable<Product> products, String code) {
   return null;
 }
 
+/// Kode internal untuk barang tanpa barcode pabrik (13 digit, awalan 20).
+String makeBarcode(Iterable<Product> products, DateTime now) {
+  var number = now.millisecondsSinceEpoch % 100000000000;
+  String code() => '20${number.toString().padLeft(11, '0')}';
+  while (findByBarcode(products, code()) != null) {
+    number++;
+  }
+  return code();
+}
+
 class CartLine {
   CartLine(this.product, this.qty);
 

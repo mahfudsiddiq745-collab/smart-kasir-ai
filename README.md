@@ -110,6 +110,8 @@ Di **Data Barang**: **↑ ↓** memilih, **Enter** mengubah barang (khusus pemil
 - **Komputer:** pasang driver printer, tekan **Cetak struk**, pilih printer di dialog browser, skala 100% tanpa header/footer.
 - **Excel:** **Pengaturan > Unduh data ke Excel** (khusus pemilik).
 
+Barcode **wajib** saat menambah atau mengubah barang; tombol **Buat kode otomatis** untuk barang atau jasa tanpa barcode pabrik. Scan di kotak pencarian Data Barang membuka barang tersebut, atau form tambah jika belum terdaftar.
+
 ## Sinkronisasi
 
 - Setiap transaksi punya UUID; server menolak penggandaan.

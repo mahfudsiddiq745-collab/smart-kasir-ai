@@ -29,6 +29,14 @@ void main() {
     expect(hitungMargin(0, 500).ofPrice, isNull);
   });
 
+  test('kode otomatis unik dan berupa angka', () {
+    final now = DateTime(2026, 1, 1);
+    final first = makeBarcode(const [], now);
+    expect(RegExp(r'^20\d{11}$').hasMatch(first), isTrue);
+    expect(makeBarcode([product.copyWith(barcode: first)], now),
+        isNot(first));
+  });
+
   test('format Rupiah', () {
     expect(rupiah(0), 'Rp0');
     expect(rupiah(1500000), 'Rp1.500.000');

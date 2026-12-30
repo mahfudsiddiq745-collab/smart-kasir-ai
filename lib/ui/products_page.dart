@@ -77,19 +77,51 @@ class _ProductsPageState extends State<ProductsPage> {
     if (_selected >= 0 && _selected < list.length) _edit(list[_selected]);
   }
 
-  Future<void> _edit(Product? product) async {
-    final result = await showDialog<Product>(
+  Future<void> _edit(Product? product, {String barcode = ''}) async {
+    final result = await showDialog<Object>(
       context: context,
       builder: (_) => _ProductDialog(
         product: product,
+        barcode: barcode,
         others: widget.controller.products
             .where((p) => p.id != product?.id)
             .toList(),
         categories: widget.controller.categories,
       ),
     );
-    if (result != null) await widget.controller.saveProduct(result);
-    if (mounted) _searchFocus.requestFocus();
+    if (!mounted) return;
+    if (result is _OpenExisting) return _edit(result.product);
+    if (result is Product) await widget.controller.saveProduct(result);
+    if (!mounted) return;
+    _searchFocus.requestFocus();
+    // Ditandai agar scan berikutnya mengganti teks lama.
+    _search.selection =
+        TextSelection(baseOffset: 0, extentOffset: _search.text.length);
+  }
+
+  /// Enter atau scan di kotak pencarian.
+  void _submit(String text) {
+    _searchFocus.requestFocus();
+    if (!widget.controller.user!.isOwner) return;
+    final code = text.trim();
+    final found = findByBarcode(widget.controller.products, code);
+    final unknown = found == null && RegExp(r'^\d{6,}$').hasMatch(code);
+    if (found == null && !unknown) return _editSelected();
+    _search.clear();
+    _onQuery('');
+    // Barcode baru langsung membuka form tambah barang.
+    _edit(found, barcode: unknown ? code : '');
+  }
+
+  Future<void> _scanSearch() async {
+    final code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const ScannerPage()),
+    );
+    if (code == null || !mounted) return;
+    _search.text = code;
+    _onQuery(code);
+    _submit(code);
   }
 
   Future<void> _delete(Product product) async {
@@ -148,16 +180,18 @@ class _ProductsPageState extends State<ProductsPage> {
                 controller: _search,
                 focusNode: _searchFocus,
                 autofocus: MediaQuery.sizeOf(context).width >= 900,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Cari nama atau kategori...',
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: 'Scan barcode atau cari nama...',
+                  suffixIcon: IconButton(
+                    tooltip: 'Scan dengan kamera',
+                    icon: const Icon(Icons.qr_code_scanner),
+                    onPressed: _scanSearch,
+                  ),
                 ),
                 onChanged: _onQuery,
                 onEditingComplete: () {},
-                onSubmitted: (_) {
-                  _searchFocus.requestFocus();
-                  _editSelected();
-                },
+                onSubmitted: _submit,
               ),
             ),
           ),
@@ -182,6 +216,7 @@ class _ProductsPageState extends State<ProductsPage> {
                     title: Text(p.name,
                         maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: Text(
+                        '${p.barcode.isEmpty ? 'Tanpa barcode' : p.barcode} • '
                         '${p.category} • '
                         '${p.tracksStock ? 'Stok ${p.stock}' : 'Jasa'}',
                         maxLines: 1,
@@ -210,14 +245,24 @@ class _ProductsPageState extends State<ProductsPage> {
   }
 }
 
+/// Hasil dialog: pengguna ingin mengubah barang yang sudah terdaftar.
+class _OpenExisting {
+  const _OpenExisting(this.product);
+  final Product product;
+}
+
 class _ProductDialog extends StatefulWidget {
   const _ProductDialog({
     this.product,
+    this.barcode = '',
     required this.others,
     required this.categories,
   });
 
   final List<String> categories;
+
+  /// Barcode awal untuk barang baru.
+  final String barcode;
 
   final Product? product;
   final List<Product> others;
@@ -235,7 +280,9 @@ class _ProductDialogState extends State<_ProductDialog> {
   late final _cost =
       TextEditingController(text: widget.product?.cost.toString());
   late final _stock = TextEditingController(text: '0');
-  late final _barcode = TextEditingController(text: widget.product?.barcode);
+  late final _barcode =
+      TextEditingController(text: widget.product?.barcode ?? widget.barcode);
+  final _nameFocus = FocusNode();
   late bool _tracksStock = widget.product?.tracksStock ?? true;
 
   @override
@@ -243,6 +290,7 @@ class _ProductDialogState extends State<_ProductDialog> {
     for (final c in [_name, _category, _price, _cost, _stock, _barcode]) {
       c.dispose();
     }
+    _nameFocus.dispose();
     super.dispose();
   }
 
@@ -285,12 +333,79 @@ class _ProductDialogState extends State<_ProductDialog> {
     );
   }
 
+  Widget _barcodeField() {
+    final isNew = widget.product == null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextFormField(
+          controller: _barcode,
+          autofocus: isNew && widget.barcode.isEmpty,
+          decoration: InputDecoration(
+            labelText: 'Barcode (wajib)',
+            suffixIcon: IconButton(
+              tooltip: 'Scan dengan kamera',
+              icon: const Icon(Icons.qr_code_scanner),
+              onPressed: _scan,
+            ),
+          ),
+          // Alat scanner menekan Enter: lanjut ke nama barang.
+          onEditingComplete: () {},
+          onFieldSubmitted: (v) {
+            if (findByBarcode(widget.others, v) == null) {
+              _nameFocus.requestFocus();
+            }
+          },
+          validator: (v) {
+            if (v == null || v.trim().isEmpty) return 'Barcode wajib diisi';
+            final same = findByBarcode(widget.others, v);
+            return same == null ? null : 'Sudah dipakai ${same.name}';
+          },
+        ),
+        // Muncul begitu barcode yang diketik/scan sudah terdaftar.
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _barcode,
+          builder: (context, value, _) {
+            final same = findByBarcode(widget.others, value.text);
+            if (same == null) {
+              return isNew || value.text.trim().isEmpty
+                  ? TextButton.icon(
+                      onPressed: () => _barcode.text =
+                          makeBarcode(widget.others, DateTime.now()),
+                      icon: const Icon(Icons.auto_fix_high),
+                      label: const Text('Buat kode otomatis'),
+                    )
+                  : const SizedBox(height: 12);
+            }
+            return Card(
+              color: Colors.orange.shade50,
+              margin: const EdgeInsets.symmetric(vertical: 8),
+              child: ListTile(
+                leading: const Icon(Icons.warning_amber),
+                title: Text('Sudah terdaftar: ${same.name}'),
+                subtitle: Text('${rupiah(same.price)} • '
+                    '${same.tracksStock ? 'Stok ${same.stock}' : 'Jasa'}'),
+                trailing: TextButton(
+                  onPressed: () =>
+                      Navigator.pop(context, _OpenExisting(same)),
+                  child: const Text('Ubah'),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
   Widget _field(TextEditingController controller, String label,
-      {bool number = false}) {
+      {bool number = false, FocusNode? focus, bool autofocus = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextFormField(
         controller: controller,
+        focusNode: focus,
+        autofocus: autofocus,
         keyboardType: number ? TextInputType.number : TextInputType.text,
         decoration: InputDecoration(labelText: label),
         validator: (v) =>
@@ -339,27 +454,11 @@ class _ProductDialogState extends State<_ProductDialog> {
             child: Column(
               children: [
                 const SizedBox(height: 8),
-                _field(_name, 'Nama barang'),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: TextFormField(
-                    controller: _barcode,
-                    decoration: InputDecoration(
-                      labelText: 'Barcode (boleh kosong)',
-                      suffixIcon: IconButton(
-                        tooltip: 'Scan dengan kamera',
-                        icon: const Icon(Icons.qr_code_scanner),
-                        onPressed: _scan,
-                      ),
-                    ),
-                    validator: (v) {
-                      final same = findByBarcode(widget.others, v ?? '');
-                      return same == null
-                          ? null
-                          : 'Sudah dipakai ${same.name}';
-                    },
-                  ),
-                ),
+                _barcodeField(),
+                _field(_name, 'Nama barang',
+                    focus: _nameFocus,
+                    autofocus:
+                        widget.product == null && widget.barcode.isNotEmpty),
                 _field(_category, 'Kategori'),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
