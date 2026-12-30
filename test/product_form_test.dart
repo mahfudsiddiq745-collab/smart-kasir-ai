@@ -54,6 +54,18 @@ void main() {
       }
       expect(tester.getBottomLeft(field('Stok awal')).dy,
           lessThanOrEqualTo(tester.getTopLeft(find.text('Simpan')).dy));
+
+      // Kategori dipilih dari daftar, tanpa mengetik.
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      expect(find.text('+ Kategori baru'), findsWidgets);
+      await tester.tap(find.text('Minuman').last);
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: find.byType(DropdownButtonFormField<String>),
+              matching: find.text('Minuman')),
+          findsOneWidget);
     });
   }
 }

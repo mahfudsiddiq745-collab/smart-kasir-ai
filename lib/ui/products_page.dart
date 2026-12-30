@@ -274,7 +274,7 @@ class _ProductDialog extends StatefulWidget {
 class _ProductDialogState extends State<_ProductDialog> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.product?.name);
-  late final _category = TextEditingController(text: widget.product?.category);
+  late String? _category = widget.product?.category;
   late final _price =
       TextEditingController(text: widget.product?.price.toString());
   late final _cost =
@@ -283,11 +283,12 @@ class _ProductDialogState extends State<_ProductDialog> {
   late final _barcode =
       TextEditingController(text: widget.product?.barcode ?? widget.barcode);
   final _nameFocus = FocusNode();
+  int _categoryRevision = 0;
   late bool _tracksStock = widget.product?.tracksStock ?? true;
 
   @override
   void dispose() {
-    for (final c in [_name, _category, _price, _cost, _stock, _barcode]) {
+    for (final c in [_name, _price, _cost, _stock, _barcode]) {
       c.dispose();
     }
     _nameFocus.dispose();
@@ -327,6 +328,86 @@ class _ProductDialogState extends State<_ProductDialog> {
         );
       },
     );
+  }
+
+  /// Penanda pilihan "Kategori baru" (bukan nama kategori).
+  static const _newCategory = '\u0000baru';
+
+  Widget _categoryField() {
+    final names = <String>{
+      ...widget.categories,
+      if (widget.categories.isEmpty) ...[
+        'ATK',
+        'Makanan',
+        'Minuman',
+        'Fotokopi',
+      ],
+      if (_category != null) _category!,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: DropdownButtonFormField<String>(
+        // Key baru agar pilihan yang diubah dari kode ikut tampil.
+        key: ValueKey('$_category-$_categoryRevision'),
+        isExpanded: true,
+        initialValue: _category,
+        decoration: const InputDecoration(labelText: 'Kategori'),
+        hint: const Text('Pilih kategori'),
+        items: [
+          for (final name in names)
+            DropdownMenuItem(
+              value: name,
+              child: Text(name, overflow: TextOverflow.ellipsis),
+            ),
+          const DropdownMenuItem(
+            value: _newCategory,
+            child: Text('+ Kategori baru'),
+          ),
+        ],
+        onChanged: (value) {
+          if (value == _newCategory) {
+            _addCategory();
+          } else {
+            setState(() => _category = value);
+          }
+        },
+        validator: (v) =>
+            v == null || v == _newCategory ? 'Pilih kategori' : null,
+      ),
+    );
+  }
+
+  Future<void> _addCategory() async {
+    var text = '';
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Kategori baru'),
+        content: TextFormField(
+          autofocus: true,
+          maxLength: 40,
+          decoration: const InputDecoration(labelText: 'Nama kategori'),
+          onChanged: (v) => text = v,
+          onFieldSubmitted: (v) => Navigator.pop(context, v.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, text.trim()),
+            child: const Text('Pakai'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    // Jika dibatalkan, pilihan kembali ke semula.
+    setState(() {
+      _categoryRevision++;
+      if (name != null && name.isNotEmpty) _category = name;
+    });
   }
 
   Widget _barcodeField() {
@@ -428,7 +509,7 @@ class _ProductDialogState extends State<_ProductDialog> {
       Product(
         id: old?.id ?? const Uuid().v4(),
         name: _name.text.trim(),
-        category: _category.text.trim(),
+        category: _category!,
         price: parseRupiah(_price.text),
         cost: parseRupiah(_cost.text),
         stock: old?.stock ?? parseRupiah(_stock.text),
@@ -448,26 +529,7 @@ class _ProductDialogState extends State<_ProductDialog> {
       _field(_name, 'Nama barang',
           focus: _nameFocus,
           autofocus: widget.product == null && widget.barcode.isNotEmpty),
-      _field(_category, 'Kategori'),
-      if (widget.categories.isNotEmpty)
-        // Satu baris yang bisa digeser agar hemat tempat.
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Row(
-            children: [
-              for (final name in widget.categories)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(name),
-                    onPressed: () => _category.text = name,
-                  ),
-                ),
-            ],
-          ),
-        ),
+      _categoryField(),
     ];
     final pricing = [
       _field(_cost, 'Harga modal', number: true),
