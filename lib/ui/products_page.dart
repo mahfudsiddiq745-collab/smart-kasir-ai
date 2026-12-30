@@ -307,26 +307,22 @@ class _ProductDialogState extends State<_ProductDialog> {
         final loss = m.profit < 0;
         return Container(
           width: double.infinity,
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(12),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: loss ? Colors.red.shade50 : Colors.blue.shade50,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${loss ? 'Rugi' : 'Untung'} ${rupiah(m.profit.abs())} per satuan',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: loss ? Colors.red : null,
-                ),
-              ),
-              if (m.ofCost != null) Text('${persen(m.ofCost!)} dari modal'),
-              if (m.ofPrice != null)
-                Text('${persen(m.ofPrice!)} dari harga jual'),
-            ],
+          child: Text(
+            [
+              '${loss ? 'Rugi' : 'Untung'} ${rupiah(m.profit.abs())}',
+              if (m.ofCost != null) '${persen(m.ofCost!)} dari modal',
+              if (m.ofPrice != null) '${persen(m.ofPrice!)} dari harga jual',
+            ].join(' • '),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: loss ? Colors.red : null,
+            ),
           ),
         );
       },
@@ -370,12 +366,14 @@ class _ProductDialogState extends State<_ProductDialog> {
             if (same == null) {
               return isNew || value.text.trim().isEmpty
                   ? TextButton.icon(
+                      style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact),
                       onPressed: () => _barcode.text =
                           makeBarcode(widget.others, DateTime.now()),
                       icon: const Icon(Icons.auto_fix_high),
                       label: const Text('Buat kode otomatis'),
                     )
-                  : const SizedBox(height: 12);
+                  : const SizedBox(height: 8);
             }
             return Card(
               color: Colors.orange.shade50,
@@ -401,7 +399,7 @@ class _ProductDialogState extends State<_ProductDialog> {
   Widget _field(TextEditingController controller, String label,
       {bool number = false, FocusNode? focus, bool autofocus = false}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 8),
       child: TextFormField(
         controller: controller,
         focusNode: focus,
@@ -444,59 +442,127 @@ class _ProductDialogState extends State<_ProductDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.product == null ? 'Tambah barang' : 'Ubah barang'),
-      content: SizedBox(
-        width: 400,
-        child: SingleChildScrollView(
-          child: Form(
-            key: _form,
-            child: Column(
-              children: [
-                const SizedBox(height: 8),
-                _barcodeField(),
-                _field(_name, 'Nama barang',
-                    focus: _nameFocus,
-                    autofocus:
-                        widget.product == null && widget.barcode.isNotEmpty),
-                _field(_category, 'Kategori'),
+    final title = widget.product == null ? 'Tambah barang' : 'Ubah barang';
+    final identity = [
+      _barcodeField(),
+      _field(_name, 'Nama barang',
+          focus: _nameFocus,
+          autofocus: widget.product == null && widget.barcode.isNotEmpty),
+      _field(_category, 'Kategori'),
+      if (widget.categories.isNotEmpty)
+        // Satu baris yang bisa digeser agar hemat tempat.
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            children: [
+              for (final name in widget.categories)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final name in widget.categories)
-                        ActionChip(
-                          label: Text(name),
-                          onPressed: () => _category.text = name,
-                        ),
-                    ],
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(name),
+                    onPressed: () => _category.text = name,
                   ),
                 ),
-                _field(_price, 'Harga jual', number: true),
-                _field(_cost, 'Harga modal', number: true),
-                _marginInfo(),
-                SwitchListTile(
-                  title: const Text('Hitung stok'),
-                  subtitle: const Text('Matikan untuk jasa'),
-                  value: _tracksStock,
-                  onChanged: (v) => setState(() => _tracksStock = v),
-                ),
-                if (widget.product == null && _tracksStock)
-                  _field(_stock, 'Stok awal', number: true),
-              ],
+            ],
+          ),
+        ),
+    ];
+    final pricing = [
+      _field(_cost, 'Harga modal', number: true),
+      _field(_price, 'Harga jual', number: true),
+      _marginInfo(),
+      SwitchListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Hitung stok (matikan untuk jasa)'),
+        value: _tracksStock,
+        onChanged: (v) => setState(() => _tracksStock = v),
+      ),
+      if (widget.product == null && _tracksStock)
+        _field(_stock, 'Stok awal', number: true),
+    ];
+    final cancel = TextButton(
+      onPressed: () => Navigator.pop(context),
+      child: const Text('Batal'),
+    );
+    final save = FilledButton(onPressed: _save, child: const Text('Simpan'));
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+
+    Widget form(Widget child) => Theme(
+          data: Theme.of(context).copyWith(
+            inputDecorationTheme: Theme.of(context)
+                .inputDecorationTheme
+                .copyWith(isDense: true),
+          ),
+          // Tetap bisa digulir jika keyboard menutupi layar.
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Form(key: _form, child: child),
+          ),
+        );
+
+    Widget column(List<Widget> children) => FocusTraversalGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        );
+
+    if (!wide) {
+      return Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: form(column([...identity, ...pricing])),
+          bottomNavigationBar: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                  16, 8, 16, 8 + MediaQuery.viewInsetsOf(context).bottom),
+              child: Row(
+                children: [
+                  cancel,
+                  const SizedBox(width: 12),
+                  Expanded(child: save),
+                ],
+              ),
             ),
           ),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
+      );
+    }
+    return Dialog(
+      insetPadding: const EdgeInsets.all(16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 800),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child:
+                  Text(title, style: Theme.of(context).textTheme.titleLarge),
+            ),
+            Flexible(
+              child: form(Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: column(identity)),
+                  const SizedBox(width: 16),
+                  Expanded(child: column(pricing)),
+                ],
+              )),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [cancel, const SizedBox(width: 12), save],
+              ),
+            ),
+          ],
         ),
-        FilledButton(onPressed: _save, child: const Text('Simpan')),
-      ],
+      ),
     );
   }
 }
