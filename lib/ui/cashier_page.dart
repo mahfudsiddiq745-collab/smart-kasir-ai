@@ -10,6 +10,7 @@ import '../domain/printing.dart';
 import '../domain/records.dart';
 import 'beep.dart';
 import 'f8_shortcut.dart';
+import 'products_page.dart';
 import 'receipt_dialog.dart';
 import 'scanner_page.dart';
 
@@ -38,6 +39,33 @@ class _CashierPageState extends State<CashierPage> {
   static const _padding = 12.0;
 
   AppController get c => widget.controller;
+
+  /// Server hanya mengizinkan pemilik menambah barang.
+  bool get _owner => c.user?.isOwner ?? false;
+
+  bool _adding = false;
+
+  /// Barang belum terdaftar: isi formulir, lalu langsung masuk keranjang.
+  Future<void> _newProduct(String barcode) async {
+    if (_adding) return;
+    _adding = true;
+    final saved = await showProductForm(context, c,
+        barcode: barcode, initialStock: 1);
+    _adding = false;
+    if (!mounted) return;
+    if (saved != null) {
+      var ok = false;
+      for (final product in c.products) {
+        if (product.id != saved.id) continue;
+        c.changeCart((cart) => ok = cart.add(product));
+      }
+      _clearSearch();
+      _message(ok
+          ? '${saved.name} tersimpan dan masuk keranjang.'
+          : '${saved.name} tersimpan, tetapi stoknya tidak cukup.');
+    }
+    _searchFocus.requestFocus();
+  }
 
   @override
   void dispose() {
@@ -116,8 +144,12 @@ class _CashierPageState extends State<CashierPage> {
       _clearSearch();
     } else if (RegExp(r'^\d{6,}$').hasMatch(text.trim())) {
       beep(success: false);
-      _message('Barcode ${text.trim()} belum terdaftar.');
       _clearSearch();
+      if (_owner) {
+        _newProduct(text.trim());
+        return;
+      }
+      _message('Barcode ${text.trim()} belum terdaftar.');
     } else {
       final found = _found;
       if (_selected >= 0 && _selected < found.length) {
@@ -131,10 +163,20 @@ class _CashierPageState extends State<CashierPage> {
   }
 
   Future<void> _openScanner() async {
-    await Navigator.push<void>(
+    final unknown = await Navigator.push<String>(
       context,
-      MaterialPageRoute(builder: (_) => ScannerPage(onCode: _addByCode)),
+      MaterialPageRoute(
+        builder: (_) => ScannerPage(
+          onCode: _addByCode,
+          stopOn: _owner
+              ? (code) => findByBarcode(c.products, code) == null
+              : null,
+        ),
+      ),
     );
+    if (unknown == null || !mounted) return;
+    beep(success: false);
+    await _newProduct(unknown);
   }
 
   void _message(String text) {
@@ -317,7 +359,25 @@ class _CashierPageState extends State<CashierPage> {
         ),
         Expanded(
           child: found.isEmpty
-              ? const Center(child: Text('Barang tidak ditemukan'))
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Barang tidak ditemukan'),
+                      if (_owner) ...[
+                        const SizedBox(height: 12),
+                        FilledButton.icon(
+                          onPressed: () => _newProduct(
+                              RegExp(r'^\d{6,}$').hasMatch(_query.trim())
+                                  ? _query.trim()
+                                  : ''),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Tambah barang'),
+                        ),
+                      ],
+                    ],
+                  ),
+                )
               : LayoutBuilder(builder: (context, box) {
                   _columns = ((box.maxWidth - _padding * 2) /
                           (_cardExtent + _gap))
@@ -454,6 +514,27 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     }
   }
 
+  /// Enter di kotak uang diterima.
+  void _submitPaid(String text) {
+    final total = widget.controller.cart.total;
+    final paid = parseRupiah(text);
+    String? error;
+    if (findByBarcode(widget.controller.products, text) != null ||
+        paid > total + 1000000) {
+      // Kemungkinan alat scan mengetik barcode ke kotak uang.
+      error = 'Periksa jumlah uang';
+    } else if (paid < total) {
+      error = 'Uang masih kurang';
+    }
+    if (error == null) {
+      _save();
+      return;
+    }
+    setState(() => _error = error);
+    _paid.selection =
+        TextSelection(baseOffset: 0, extentOffset: _paid.text.length);
+  }
+
   @override
   Widget build(BuildContext context) {
     final total = widget.controller.cart.total;
@@ -491,6 +572,9 @@ class _PaymentDialogState extends State<_PaymentDialog> {
               errorText: _error,
             ),
             onChanged: (_) => setState(() => _error = null),
+            // Fokus tetap di sini jika uangnya belum benar.
+            onEditingComplete: () {},
+            onSubmitted: _submitPaid,
           ),
           const SizedBox(height: 8),
           TextButton(

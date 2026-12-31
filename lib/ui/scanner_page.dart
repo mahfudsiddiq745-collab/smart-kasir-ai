@@ -5,9 +5,12 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 /// Tanpa [onCode]: menutup halaman dan mengembalikan satu kode.
 /// Dengan [onCode]: terus memindai dan menampilkan hasil tiap barang.
 class ScannerPage extends StatefulWidget {
-  const ScannerPage({super.key, this.onCode});
+  const ScannerPage({super.key, this.onCode, this.stopOn});
 
   final String Function(String code)? onCode;
+
+  /// Saat memindai terus: kode yang menutup halaman dan dikembalikan.
+  final bool Function(String code)? stopOn;
 
   @override
   State<ScannerPage> createState() => _ScannerPageState();
@@ -32,7 +35,7 @@ class _ScannerPageState extends State<ScannerPage> {
     _lastSeen = now;
     if (stillVisible) return;
 
-    if (widget.onCode == null) {
+    if (widget.onCode == null || (widget.stopOn?.call(code) ?? false)) {
       _done = true;
       Navigator.pop(context, code);
       return;

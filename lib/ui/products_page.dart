@@ -78,20 +78,8 @@ class _ProductsPageState extends State<ProductsPage> {
   }
 
   Future<void> _edit(Product? product, {String barcode = ''}) async {
-    final result = await showDialog<Object>(
-      context: context,
-      builder: (_) => _ProductDialog(
-        product: product,
-        barcode: barcode,
-        others: widget.controller.products
-            .where((p) => p.id != product?.id)
-            .toList(),
-        categories: widget.controller.categories,
-      ),
-    );
-    if (!mounted) return;
-    if (result is _OpenExisting) return _edit(result.product);
-    if (result is Product) await widget.controller.saveProduct(result);
+    await showProductForm(context, widget.controller,
+        product: product, barcode: barcode);
     if (!mounted) return;
     _searchFocus.requestFocus();
     // Ditandai agar scan berikutnya mengganti teks lama.
@@ -245,6 +233,35 @@ class _ProductsPageState extends State<ProductsPage> {
   }
 }
 
+/// Membuka formulir barang lalu menyimpannya. Dipakai Data Barang dan Kasir.
+/// Mengembalikan barang yang disimpan, atau null jika dibatalkan.
+Future<Product?> showProductForm(
+  BuildContext context,
+  AppController controller, {
+  Product? product,
+  String barcode = '',
+  int initialStock = 0,
+}) async {
+  final result = await showDialog<Object>(
+    context: context,
+    builder: (_) => _ProductDialog(
+      product: product,
+      barcode: barcode,
+      initialStock: initialStock,
+      others:
+          controller.products.where((p) => p.id != product?.id).toList(),
+      categories: controller.categories,
+    ),
+  );
+  if (!context.mounted) return null;
+  if (result is _OpenExisting) {
+    return showProductForm(context, controller, product: result.product);
+  }
+  if (result is! Product) return null;
+  await controller.saveProduct(result);
+  return result;
+}
+
 /// Hasil dialog: pengguna ingin mengubah barang yang sudah terdaftar.
 class _OpenExisting {
   const _OpenExisting(this.product);
@@ -255,6 +272,7 @@ class _ProductDialog extends StatefulWidget {
   const _ProductDialog({
     this.product,
     this.barcode = '',
+    this.initialStock = 0,
     required this.others,
     required this.categories,
   });
@@ -263,6 +281,8 @@ class _ProductDialog extends StatefulWidget {
 
   /// Barcode awal untuk barang baru.
   final String barcode;
+
+  final int initialStock;
 
   final Product? product;
   final List<Product> others;
@@ -279,7 +299,8 @@ class _ProductDialogState extends State<_ProductDialog> {
       TextEditingController(text: widget.product?.price.toString());
   late final _cost =
       TextEditingController(text: widget.product?.cost.toString());
-  late final _stock = TextEditingController(text: '0');
+  late final _stock =
+      TextEditingController(text: '${widget.initialStock}');
   late final _barcode =
       TextEditingController(text: widget.product?.barcode ?? widget.barcode);
   final _nameFocus = FocusNode();

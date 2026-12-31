@@ -79,6 +79,8 @@ class _ReceiptDialogState extends State<ReceiptDialog> {
           label: Text(_printing ? 'Mencetak...' : 'Cetak struk'),
         ),
         FilledButton(
+          // Enter langsung memulai transaksi baru.
+          autofocus: true,
           onPressed: () => Navigator.pop(context),
           child: Text(widget.closeLabel),
         ),
