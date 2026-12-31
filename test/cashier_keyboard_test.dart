@@ -6,9 +6,12 @@ import 'package:smart_kasir_ai/app/controller.dart';
 import 'package:smart_kasir_ai/data/demo_services.dart';
 import 'package:smart_kasir_ai/data/sembast_local_store.dart';
 import 'package:smart_kasir_ai/platform/printer_io.dart';
+import 'package:smart_kasir_ai/ui/beep.dart';
 import 'package:smart_kasir_ai/ui/cashier_page.dart';
 
 void main() {
+  setUp(() => beepEnabled = false);
+
   testWidgets('tombol arah memilih dan Enter menambah barang', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
