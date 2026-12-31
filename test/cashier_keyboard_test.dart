@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sembast/sembast_memory.dart';
+import 'package:sembast/sembast_memory.dart' hide Finder;
 import 'package:smart_kasir_ai/app/controller.dart';
 import 'package:smart_kasir_ai/data/demo_services.dart';
 import 'package:smart_kasir_ai/data/sembast_local_store.dart';
