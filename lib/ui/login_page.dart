@@ -64,7 +64,7 @@ class _LoginPageState extends State<LoginPage> {
                         const Icon(Icons.point_of_sale,
                             size: 56, color: AppColors.blue),
                         const SizedBox(height: 8),
-                        Text('SMART KASIR AI',
+                        Text('KASIR SANTOSA MANDIRI',
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.headlineSmall),
                         const SizedBox(height: 24),

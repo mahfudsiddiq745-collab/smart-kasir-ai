@@ -1,4 +1,4 @@
-# SMART KASIR AI
+# KASIR SANTOSA MANDIRI
 
 Aplikasi kasir untuk toko ATK, makanan, minuman, dan fotokopi (Android dan Web).
 

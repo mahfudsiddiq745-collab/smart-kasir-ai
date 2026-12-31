@@ -74,7 +74,7 @@ class _AppShellState extends State<AppShell> {
           child: ListView(
             children: [
               const ListTile(
-                title: Text('SMART KASIR AI',
+                title: Text('KASIR SANTOSA MANDIRI',
                     style: TextStyle(fontWeight: FontWeight.bold)),
               ),
               for (final menu in AppMenu.forUser(c.user!))

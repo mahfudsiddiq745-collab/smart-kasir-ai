@@ -176,7 +176,7 @@ class AppController extends ChangeNotifier {
     String two(int n) => n.toString().padLeft(2, '0');
     await saveFile(
       bytes,
-      'smart-kasir-${now.year}-${two(now.month)}-${two(now.day)}.xlsx',
+      'santosa-mandiri-${now.year}-${two(now.month)}-${two(now.day)}.xlsx',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     );
     return complete || !isCloud;

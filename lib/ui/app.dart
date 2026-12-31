@@ -14,7 +14,7 @@ class SmartKasirApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Smart Kasir AI',
+      title: 'Kasir Santosa Mandiri',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       locale: const Locale('id'),

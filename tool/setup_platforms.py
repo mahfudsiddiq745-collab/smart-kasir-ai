@@ -45,7 +45,7 @@ def main() -> None:
             '    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" '
             'android:usesPermissionFlags="neverForLocation"/>\n    <application', 1)
     text = text.replace('android:label="smart_kasir_ai"',
-                        'android:label="Smart Kasir AI"')
+                        'android:label="Kasir Santosa Mandiri"')
     MANIFEST.write_text(text, encoding="utf-8")
     print("Platform Android dan Web siap.")
 
